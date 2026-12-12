@@ -1,0 +1,183 @@
+import farazConfig from "@/lib/faraz";
+import connectDB from "@/lib/mongodb";
+import MinuteCandle from "@/models/minute-candle.model";
+import FifteenMinuteCandle from "@/models/fifteen-minute-candle.model";
+import fetchMinuteCandles from "@/services/candles/fetch-minute-candles";
+import fetchQuarterCandles from "@/services/candles/fetch-quarter-candles";
+import fetchFiveSecondCandles from "@/services/candles/fetch-five-second-candles";
+import fetchMinuteCandlesAfterQuarter from "@/services/candles/fetch-minute-candles-after-quarter";
+
+const ONE_MINUTE_SECONDS = 60;
+const FIVE_SECONDS = 5;
+const FIFTEEN_MINUTES_SECONDS = 15 * ONE_MINUTE_SECONDS;
+
+const initializedSnapshots = new Map();
+
+function sortByTime(candles = []) {
+  return [...candles].sort((a, b) => a.time - b.time);
+}
+
+/**
+ * Initialize the five candle datasets used by the trading engine:
+ * 1. Completed 5-second candles from the current minute (memory only).
+ * 2. Persisted one-minute candle history.
+ * 3. Persisted completed fifteen-minute candle history.
+ * 4. Completed one-minute candles after the latest completed M15 candle (memory only).
+ * 5. The 15 persisted M1 candles that compose the latest completed M15 candle (memory only).
+ */
+export async function initializeCandles({ countback = 1440 } = {}) {
+  if (!Number.isInteger(countback) || countback < 1 || countback > 10000) {
+    throw new TypeError("countback must be an integer between 1 and 10000.");
+  }
+
+  await connectDB();
+
+  const now = Math.floor(Date.now() / 1000);
+  const currentMinuteStart = Math.floor(now / ONE_MINUTE_SECONDS) * ONE_MINUTE_SECONDS;
+  const completedFiveSecondBoundary = Math.floor(now / FIVE_SECONDS) * FIVE_SECONDS;
+
+  const [previousMinuteCount, previousQuarterCount] = await Promise.all([
+    MinuteCandle.countDocuments({}),
+    FifteenMinuteCandle.countDocuments({}),
+  ]);
+
+  // M1 history is fetched once. Only fully closed candles are persisted.
+  const fetchedMinutes = await fetchMinuteCandles({ countback });
+  const minuteCandles = sortByTime(
+    (Array.isArray(fetchedMinutes) ? fetchedMinutes : []).filter(
+      (candle) =>
+        Number.isFinite(candle.time) &&
+        candle.time + ONE_MINUTE_SECONDS <= now
+    )
+  );
+
+  if (minuteCandles.length === 0) {
+    return {
+      success: false,
+      message: "Faraz returned no completed one-minute candles; existing history was left untouched.",
+    };
+  }
+
+  // Fetch M15 history beginning at the quarter-hour containing the oldest M1.
+  const firstQuarterStart =
+    minuteCandles[0].time -
+    (minuteCandles[0].time % FIFTEEN_MINUTES_SECONDS);
+
+  const fetchedQuarters = await fetchQuarterCandles({
+    from: firstQuarterStart,
+    to: now,
+  });
+
+  const quarterCandles = sortByTime(
+    (Array.isArray(fetchedQuarters) ? fetchedQuarters : []).filter(
+      (candle) =>
+        Number.isFinite(candle.time) &&
+        candle.time + FIFTEEN_MINUTES_SECONDS <= now
+    )
+  );
+
+  if (quarterCandles.length === 0) {
+    return {
+      success: false,
+      message: "Faraz returned no completed fifteen-minute candles; existing history was left untouched.",
+    };
+  }
+
+  // Fetch only the current minute's 5-second candles. Keep closed candles in memory.
+  const fetchedFiveSecondCandles = await fetchFiveSecondCandles({
+    from: currentMinuteStart,
+    to: now,
+  });
+
+  const fiveSecondCandles = sortByTime(
+    (Array.isArray(fetchedFiveSecondCandles)
+      ? fetchedFiveSecondCandles
+      : []
+    ).filter(
+      (candle) =>
+        Number.isFinite(candle.time) &&
+        candle.time >= currentMinuteStart &&
+        candle.time < completedFiveSecondBoundary &&
+        candle.time + FIVE_SECONDS <= now
+    )
+  ).slice(-12);
+
+  // Replace persisted history only after both history fetches succeeded.
+  await Promise.all([
+    MinuteCandle.deleteMany({}),
+    FifteenMinuteCandle.deleteMany({}),
+  ]);
+
+  const [insertedMinutes, insertedQuarters] = await Promise.all([
+    MinuteCandle.insertMany(minuteCandles),
+    FifteenMinuteCandle.insertMany(quarterCandles),
+  ]);
+
+  const latestQuarterCandle = quarterCandles[quarterCandles.length - 1];
+  const latestQuarterStart = latestQuarterCandle.time;
+  const latestQuarterEnd = latestQuarterStart + FIFTEEN_MINUTES_SECONDS;
+
+  // Read the 15 M1 candles that compose the latest completed M15 candle.
+  const quarterCompositionMinuteCandles = await MinuteCandle.find({
+    time: {
+      $gte: latestQuarterStart,
+      $lt: latestQuarterEnd,
+    },
+  })
+    .sort({ time: 1 })
+    .lean();
+
+  // Reuse the dedicated DB-backed service for M1 candles after the latest M15.
+  // This does not make another Faraz request and does not persist temporary data.
+  const elapsedMinuteSnapshot = await fetchMinuteCandlesAfterQuarter({
+    quarterCandle: latestQuarterCandle,
+    symbol: farazConfig.symbol,
+    now,
+  });
+
+  const snapshot = {
+    initializedAt: now,
+    symbol: farazConfig.symbol,
+    fiveSecondCandles,
+    elapsedMinuteCandles: elapsedMinuteSnapshot.minuteCandles,
+    quarterCompositionMinuteCandles,
+    latestQuarterCandle,
+  };
+
+  initializedSnapshots.set(farazConfig.symbol || "default", snapshot);
+
+  return {
+    success: true,
+    minute: {
+      previousCount: previousMinuteCount,
+      deletedCount: previousMinuteCount,
+      insertedCount: insertedMinutes.length,
+    },
+    quarter: {
+      previousCount: previousQuarterCount,
+      deletedCount: previousQuarterCount,
+      insertedCount: insertedQuarters.length,
+    },
+    temporary: {
+      fiveSecond: {
+        count: fiveSecondCandles.length,
+        expectedMax: 12,
+      },
+      elapsedMinute: {
+        count: elapsedMinuteSnapshot.minuteCandles.length,
+        from: latestQuarterEnd,
+        to: currentMinuteStart,
+      },
+      quarterCompositionMinute: {
+        count: quarterCompositionMinuteCandles.length,
+        expected: 15,
+        complete: quarterCompositionMinuteCandles.length === 15,
+        quarterTime: latestQuarterStart,
+      },
+    },
+  };
+}
+
+export function getInitializedCandleSnapshot(symbol = farazConfig.symbol) {
+  return initializedSnapshots.get(symbol || "default") ?? null;
+}
