@@ -24,6 +24,7 @@ export async function detectChoChs(fromIndex = 0) {
     : [];
 
   const chochs = [];
+  const detectedKeys = new Set();
 
   for (const candle of candles) {
     // Temporary five-second candles are used only for the latest M1 candle.
@@ -37,9 +38,18 @@ export async function detectChoChs(fromIndex = 0) {
       fiveSecondCandles
     );
 
-    if (choch) {
-      chochs.push(choch);
+    if (!choch) {
+      continue;
     }
+
+    const key = `${choch.index}:${choch.type}`;
+
+    if (detectedKeys.has(key)) {
+      continue;
+    }
+
+    detectedKeys.add(key);
+    chochs.push(choch);
   }
 
   return chochs;
