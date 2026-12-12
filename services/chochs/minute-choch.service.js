@@ -23,15 +23,26 @@ export async function detectChoChs(fromIndex = 0) {
     ? candleSnapshot.fiveSecondCandles
     : [];
 
+  const chochs = [];
+
   for (const candle of candles) {
     // Temporary five-second candles are used only for the latest M1 candle.
     const fiveSecondCandles =
       candle.index === lastCandle?.index ? temporaryFiveSecondCandles : [];
 
-    await chockDetector(candle, primary, secondary, fiveSecondCandles);
+    const choch = await chockDetector(
+      candle,
+      primary,
+      secondary,
+      fiveSecondCandles
+    );
+
+    if (choch) {
+      chochs.push(choch);
+    }
   }
 
-  return candles;
+  return chochs;
 }
 
 //=======================================================================//
