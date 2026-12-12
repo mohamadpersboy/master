@@ -1,8 +1,90 @@
+import MinuteCandle from "@/models/minute-candle.model";
+import TempMinuteChoch from "@/models/temp-minute-choch.model";
+import fetchFiveSecondCandles from "@/services/candles/fetch-five-second-candles";
+
+//=======================================================================//
+//                          DETECT MINUTE CHOCH                          //
+//=======================================================================//
+
+export async function detectChoChs(fromIndex = 0) {
+  const { primary, secondary } = await getOrCreateTempChoch();
+
+  const candles = await MinuteCandle.find({
+    index: { $gt: fromIndex },
+  })
+    .sort({ index: 1 })
+    .lean();
+
+  for (const candle of candles) {
+    // Each one-minute candle is paired with its twelve five-second candles.
+    const fiveSecondCandles = await fetchFiveSecondCandles({
+      from: candle.time,
+      to: candle.time + 59,
+    });
+
+    await chockDetector(
+      candle,
+      primary,
+      secondary,
+      fiveSecondCandles.slice(0, 12)
+    );
+  }
+
+  return candles;
+}
+
+//=======================================================================//
+//                       GET OR CREATE TEMP CHOCH                        //
+//=======================================================================//
+
+export async function getOrCreateTempChoch() {
+  let primary = await TempMinuteChoch.findOne({ name: "primary" });
+
+  if (!primary) {
+    primary = await TempMinuteChoch.create({
+      name: "primary",
+      type: "bearish",
+      base: null,
+      break: null,
+      min: null,
+      max: null,
+      bullishCh: null,
+      bearishCh: null,
+      breakMin: false,
+      breakMax: false,
+    });
+  }
+
+  let secondary = await TempMinuteChoch.findOne({ name: "secondary" });
+
+  if (!secondary) {
+    secondary = await TempMinuteChoch.create({
+      name: "secondary",
+      type: "",
+      base: null,
+      break: null,
+      min: null,
+      max: null,
+      bullishCh: null,
+      bearishCh: null,
+      breakMin: false,
+      breakMax: false,
+    });
+  }
+
+  return { primary, secondary };
+}
+
 //=======================================================================//
 //                           MINUTE CHOCH DETECTOR                       //
 //=======================================================================//
 
-export async function chockDetector(candle, primary, secondary) {
+export async function chockDetector(
+  candle,
+  primary,
+  secondary,
+  fiveSecondCandles = []
+) {
   if (!primary || !secondary) {
     throw new Error("Primary or Secondary CHOCH data not found.");
   }
