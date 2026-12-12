@@ -87,4 +87,6 @@ const chochSchema = new Schema(
   }
 );
 
+chochSchema.index({ index: 1, type: 1 }, { unique: true });
+
 export default chochSchema;
