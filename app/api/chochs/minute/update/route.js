@@ -35,30 +35,44 @@ export async function POST(request) {
       });
     }
 
-    // Avoid inserting the same CHOCH more than once when an update is retried.
-    const indexes = [...new Set(detectedChoChs.map((choch) => choch.index))];
-    const existingChoChs = await MinuteChoch.find({
-      index: { $in: indexes },
-    })
-      .select({ index: 1, type: 1 })
-      .lean();
+    // Defensively deduplicate the batch before issuing database writes.
+    const uniqueChoChs = [];
+    const detectedKeys = new Set();
 
-    const existingKeys = new Set(
-      existingChoChs.map((choch) => `${choch.index}:${choch.type}`)
-    );
-    const newChoChs = detectedChoChs.filter(
-      (choch) => !existingKeys.has(`${choch.index}:${choch.type}`)
-    );
+    for (const choch of detectedChoChs) {
+      const key = `${choch.index}:${choch.type}`;
 
+      if (detectedKeys.has(key)) {
+        continue;
+      }
+
+      detectedKeys.add(key);
+      uniqueChoChs.push(choch);
+    }
+
+    // The unique compound index makes these upserts safe to retry.
+    const operations = uniqueChoChs.map((choch) => ({
+      updateOne: {
+        filter: { index: choch.index, type: choch.type },
+        update: { $setOnInsert: choch },
+        upsert: true,
+      },
+    }));
+
+    const result = await MinuteChoch.bulkWrite(operations, {
+      ordered: false,
+    });
+
+    const insertedIds = Object.values(result.upsertedIds || {});
     const insertedChoChs =
-      newChoChs.length > 0
-        ? await MinuteChoch.insertMany(newChoChs, { ordered: false })
+      insertedIds.length > 0
+        ? await MinuteChoch.find({ _id: { $in: insertedIds } }).lean()
         : [];
 
     return NextResponse.json({
       success: true,
       detected: detectedChoChs.length,
-      inserted: insertedChoChs.length,
+      inserted: result.upsertedCount,
       data: insertedChoChs,
     });
   } catch (error) {
