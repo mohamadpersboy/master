@@ -78,3 +78,8 @@ export function getCachedMinuteCandlesAfterQuarter(
 ) {
   return temporaryCandlesBySymbol.get(symbol || "default") ?? null;
 }
+
+
+export function clearCachedMinuteCandlesAfterQuarter() {
+  temporaryCandlesBySymbol.clear();
+}

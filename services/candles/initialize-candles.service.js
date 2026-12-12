@@ -181,3 +181,16 @@ export async function initializeCandles({ countback = 1440 } = {}) {
 export function getInitializedCandleSnapshot(symbol = farazConfig.symbol) {
   return initializedSnapshots.get(symbol || "default") ?? null;
 }
+
+
+export function setInitializedCandleSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== "object") {
+    throw new TypeError("snapshot must be an object.");
+  }
+
+  initializedSnapshots.set(snapshot.symbol || "default", snapshot);
+}
+
+export function clearInitializedCandleSnapshots() {
+  initializedSnapshots.clear();
+}
