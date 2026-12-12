@@ -11,10 +11,20 @@ export async function chockDetector(candle, primary, secondary) {
     return null;
   }
 
+  // Values that will be populated when the condition bodies are implemented.
+  const {
+    previousCandle,
+    minLowCandle,
+    maxHighCandle,
+    breakMin,
+    breakMax,
+    specialBearishChoch,
+    specialBullishChoch,
+  } = {};
+
   // BEARISH -> WAITING BASE
   if (primary.type === "bearish" && primary.base === null) {
     if (previousCandle?.high >= candle.high) {}
-
     if (specialBearishChoch) {}
   }
 
@@ -75,7 +85,6 @@ export async function chockDetector(candle, primary, secondary) {
         }
 
         if (secondary.min !== null) {}
-
         if (secondary.bearishCh !== null) {}
       }
     }
@@ -90,7 +99,6 @@ export async function chockDetector(candle, primary, secondary) {
   // BULLISH -> WAITING BASE
   if (primary.type === "bullish" && primary.base === null) {
     if (previousCandle?.low <= candle.low) {}
-
     if (specialBullishChoch) {}
   }
 
@@ -148,7 +156,6 @@ export async function chockDetector(candle, primary, secondary) {
         }
 
         if (secondary.max !== null) {}
-
         if (secondary.bullishCh !== null) {}
       }
     }
