@@ -6,12 +6,11 @@ import { transformCandles } from "@/utils/candle-time";
 const VALID_RESOLUTIONS = new Set(["5s", "1", "15"]);
 
 /**
- * Fetch candles from Faraz using either a time range or a candle count.
- *
- * Range mode: provide `from` (and optionally `to`). The API may ignore
- * `to` and return newer candles, so the response is filtered locally.
- * Count mode: provide `countback`; `from` is deliberately set close to now
- * because this API combines countback and historical from in a non-obvious way.
+ * Fetch Faraz candles by time range or by count.
+ * Range mode uses countback=0 and filters locally to [from, to], because
+ * Faraz may ignore "to" and return newer candles through the current time.
+ * Count mode uses from=now-1 with a positive countback; historical from values
+ * are never combined with countback.
  */
 export default async function fetchCandles({
   resolution,
@@ -21,31 +20,37 @@ export default async function fetchCandles({
   countback = 0,
   lastIndex = 0,
 } = {}) {
-  if (!VALID_RESOLUTIONS.has(String(resolution))) {
+  const normalizedResolution = String(resolution);
+
+  if (!VALID_RESOLUTIONS.has(normalizedResolution)) {
     throw new TypeError('resolution must be one of "5s", "1", or "15".');
   }
-
-  const now = Math.floor(Date.now() / 1000);
-  const isCountMode = Number.isInteger(countback) && countback > 0;
-
-  if (!isCountMode && (!Number.isFinite(from) || from < 0)) {
-    throw new TypeError("Provide a valid from timestamp or a positive countback.");
-  }
-
   if (!Number.isInteger(countback) || countback < 0) {
     throw new TypeError("countback must be a non-negative integer.");
   }
 
-  const requestFrom = isCountMode ? now - 1 : Math.floor(from);
-  const requestTo = Number.isFinite(to) ? Math.floor(to) : now;
-  const requestCountback = isCountMode ? countback : 0;
+  const now = Math.floor(Date.now() / 1000);
+  const countMode = countback > 0;
+
+  if (!countMode && (!Number.isFinite(from) || from < 0)) {
+    throw new TypeError("Range mode requires a valid from timestamp.");
+  }
+  if (!symbol) throw new Error("FARAZ_SYMBOL is not configured.");
+  if (!farazConfig.url) throw new Error("FARAZ_URL is not configured.");
+
+  const rangeFrom = countMode ? now - 1 : Math.floor(from);
+  const rangeTo = Number.isFinite(to) ? Math.floor(to) : now;
+
+  if (!countMode && rangeTo < rangeFrom) {
+    throw new RangeError("to must be greater than or equal to from.");
+  }
 
   const params = new URLSearchParams({
     symbolName: symbol,
-    resolution: String(resolution),
-    from: String(requestFrom),
-    to: String(requestTo),
-    countback: String(requestCountback),
+    resolution: normalizedResolution,
+    from: String(rangeFrom),
+    to: String(countMode ? now : rangeTo),
+    countback: String(countMode ? countback : 0),
     firstDataRequest: "true",
     latest: "true",
     adjustType: "2",
@@ -58,23 +63,11 @@ export default async function fetchCandles({
   });
 
   const candles = transformCandles(response.data?.result, lastIndex);
+  const orderedCandles = [...candles].sort((a, b) => a.time - b.time);
 
-  if (!Array.isArray(candles)) {
-    return [];
-  }
+  if (countMode) return orderedCandles.slice(-countback);
 
-  // Faraz can return candles newer than the requested end timestamp because
-  // its API treats "to" as now. Keep only the actual requested time window.
-  const filteredCandles = isCountMode
-    ? candles
-    : candles.filter(
-        (candle) => candle.time >= requestFrom && candle.time <= requestTo
-      );
-
-  // Normalize response order so callers always receive oldest -> newest.
-  filteredCandles.sort((a, b) => a.time - b.time);
-
-  return isCountMode
-    ? filteredCandles.slice(-countback)
-    : filteredCandles;
+  return orderedCandles.filter(
+    (candle) => candle.time >= rangeFrom && candle.time <= rangeTo
+  );
 }
