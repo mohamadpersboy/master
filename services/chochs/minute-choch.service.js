@@ -85,6 +85,9 @@ export async function chockDetector(
   secondary,
   fiveSecondCandles = []
 ) {
+  // Reserved for the five-second CHOCH checks implemented in the next step.
+  void fiveSecondCandles;
+
   if (!primary || !secondary) {
     throw new Error("Primary or Secondary CHOCH data not found.");
   }
