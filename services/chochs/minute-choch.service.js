@@ -1,6 +1,6 @@
 import MinuteCandle from "@/models/minute-candle.model";
 import TempMinuteChoch from "@/models/temp-minute-choch.model";
-import fetchFiveSecondCandles from "@/services/candles/fetch-five-second-candles";
+import { getInitializedCandleSnapshot } from "@/services/candles/initialize-candles.service";
 
 //=======================================================================//
 //                          DETECT MINUTE CHOCH                          //
@@ -15,19 +15,20 @@ export async function detectChoChs(fromIndex = 0) {
     .sort({ index: 1 })
     .lean();
 
-  for (const candle of candles) {
-    // Each one-minute candle is paired with its twelve five-second candles.
-    const fiveSecondCandles = await fetchFiveSecondCandles({
-      from: candle.time,
-      to: candle.time + 59,
-    });
+  const lastCandle = candles.at(-1);
+  const candleSnapshot = getInitializedCandleSnapshot();
+  const temporaryFiveSecondCandles = Array.isArray(
+    candleSnapshot?.fiveSecondCandles
+  )
+    ? candleSnapshot.fiveSecondCandles.slice(-12)
+    : [];
 
-    await chockDetector(
-      candle,
-      primary,
-      secondary,
-      fiveSecondCandles.slice(0, 12)
-    );
+  for (const candle of candles) {
+    // Temporary five-second candles are used only for the latest M1 candle.
+    const fiveSecondCandles =
+      candle.index === lastCandle?.index ? temporaryFiveSecondCandles : [];
+
+    await chockDetector(candle, primary, secondary, fiveSecondCandles);
   }
 
   return candles;
