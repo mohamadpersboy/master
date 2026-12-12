@@ -20,7 +20,7 @@ export async function detectChoChs(fromIndex = 0) {
   const temporaryFiveSecondCandles = Array.isArray(
     candleSnapshot?.fiveSecondCandles
   )
-    ? candleSnapshot.fiveSecondCandles.slice(-12)
+    ? candleSnapshot.fiveSecondCandles
     : [];
 
   for (const candle of candles) {
