@@ -125,7 +125,7 @@ export async function chochDetector(
   //===================================================================//
 
   if (primary.type === "bearish" && primary.base === null) {
-    if (previousCandle?.high >= candle.high) {
+    if (previousCandle?.high > candle.high) {
       primary.base = previousCandle;
       await primary.save();
     }
@@ -208,7 +208,7 @@ export async function chochDetector(
     primary.bearishCh === null
   ) {
     if (secondary.base === null && primary.break.index < candle.index) {
-      if (previousCandle?.high >= candle.high) {
+      if (previousCandle?.high > candle.high) {
         secondary.base = previousCandle;
         secondary.type = "bearish";
         await secondary.save();
@@ -308,7 +308,7 @@ export async function chochDetector(
   //===================================================================//
 
   if (primary.type === "bullish" && primary.base === null) {
-    if (previousCandle?.low <= candle.low) {
+    if (previousCandle?.low < candle.low) {
       primary.base = previousCandle;
       await primary.save();
     }
@@ -391,7 +391,7 @@ export async function chochDetector(
     primary.bullishCh === null
   ) {
     if (secondary.base === null && primary.break.index < candle.index) {
-      if (previousCandle?.low <= candle.low) {
+      if (previousCandle?.low < candle.low) {
         secondary.base = previousCandle;
         secondary.type = "bullish";
         await secondary.save();
