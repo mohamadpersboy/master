@@ -33,5 +33,6 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 
 ## Verification
 
-- GitHub write completed on `setup/nextjs-javascript-stack`.
-- Runtime, lint, and automated tests have not been run in this environment.
+- GitHub files were fetched again after the writes; the service file and progress record are present on `setup/nextjs-javascript-stack`.
+- No GitHub Actions push runs or commit status checks were returned for the implementation commit.
+- The repository `package.json` has no test script. Runtime and ESLint checks could not be run here because the container could not resolve GitHub to clone the repository.
