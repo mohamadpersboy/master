@@ -22,9 +22,14 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 
 ## Latest change
 
-- Renamed the detector function to `chochDetector` and updated its call site.
-- Kept the fourth `fiveSecondCandles` parameter and documented that it comes from the caller's in-memory snapshot, not a database query.
-- Commit: `db8d988d2ec7daca017b37b8f243ef5109c5d62a`
+- Implemented the M1 Primary Bearish/Bullish detection flow.
+- Implemented Secondary detection, including the same corrected `breakMin` / `breakMax` event-order logic as Primary.
+- Implemented Special CHOCH detection using the latest persisted `MinuteChoch`, without writing final CHOCH records from the detector.
+- Corrected the old ZIP implementation defects: inverted break-order interpretation, Bullish assignment to `min` instead of `max`, and Secondary reset-before-return behavior.
+- Reused the caller-provided five-second snapshot without fetching or slicing it in the detector.
+- Code commit: `b905a3bd43c0d52018dfef8aabe55d17bede32ed`
+- Snapshot handling correction: `e07a891fb8effbea494dde0b4d94bce805dab306`
+- Strategy/progress record: `0f098f816128e615e273ced7188074cc6b8fab38`
 
 ## Verification
 
