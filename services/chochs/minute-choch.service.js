@@ -1,4 +1,5 @@
 import MinuteCandle from "@/models/minute-candle.model";
+import MinuteChoch from "@/models/minute-choch.model";
 import TempMinuteChoch from "@/models/temp-minute-choch.model";
 import { getInitializedCandleSnapshot } from "@/services/candles/initialize-candles.service";
 
@@ -20,14 +21,14 @@ export async function detectChoChs(fromIndex = 0) {
   const temporaryFiveSecondCandles = Array.isArray(
     candleSnapshot?.fiveSecondCandles
   )
-    ? candleSnapshot.fiveSecondCandles
+    ? candleSnapshot.fiveSecondCandles.slice(-12)
     : [];
 
   const chochs = [];
   const detectedKeys = new Set();
 
   for (const candle of candles) {
-    // Temporary five-second candles are used only for the latest M1 candle.
+    // Only the latest live M1 candle receives its 12 in-memory M5s candles.
     const fiveSecondCandles =
       candle.index === lastCandle?.index ? temporaryFiveSecondCandles : [];
 
@@ -107,9 +108,6 @@ export async function chochDetector(
   secondary,
   fiveSecondCandles = []
 ) {
-  // Five-second candles come from the caller's in-memory snapshot; never query them here.
-  void fiveSecondCandles;
-
   if (!primary || !secondary) {
     throw new Error("Primary or Secondary CHOCH data not found.");
   }
@@ -118,52 +116,90 @@ export async function chochDetector(
     return null;
   }
 
-  // Values that will be populated when the condition bodies are implemented.
-  const {
-    previousCandle,
-    minLowCandle,
-    maxHighCandle,
-    breakMin,
-    breakMax,
-    specialBearishChoch,
-    specialBullishChoch,
-  } = {};
+  const previousCandle = await MinuteCandle.findOne({
+    index: candle.index - 1,
+  }).lean();
 
-  // BEARISH -> WAITING BASE
+  //===================================================================//
+  //                  BEARISH -> WAITING BASE                          //
+  //===================================================================//
+
   if (primary.type === "bearish" && primary.base === null) {
-    if (previousCandle?.high >= candle.high) {}
-    if (specialBearishChoch) {}
+    if (previousCandle?.high >= candle.high) {
+      primary.base = previousCandle;
+      await primary.save();
+    }
+
+    const specialChoch = await createBearishSpecialChoch(candle, primary);
+
+    if (specialChoch) {
+      return specialChoch;
+    }
   }
 
-  // BEARISH -> WAITING BREAK
+  //===================================================================//
+  //                  BEARISH -> WAITING BREAK                         //
+  //===================================================================//
+
   if (
     primary.type === "bearish" &&
     primary.base !== null &&
-    primary.break === null
+    primary.min === null &&
+    primary.bearishCh === null
   ) {
-    if (candle.high > primary.base.high) {
-    } else {
-      if (specialBearishChoch) {}
+    if (primary.break === null && candle.high > primary.base.high) {
+      primary.break = candle;
+      await primary.save();
     }
 
     if (primary.break !== null) {
+      const minLowCandle = await findMinCandle(
+        primary.base.index,
+        primary.break.index
+      );
+
       if (minLowCandle) {
         if (minLowCandle.low < primary.base.low) {
-          if (minLowCandle.low > primary.break.low) {
-            if (breakMin) {
-            } else {
+          if (primary.break.low < minLowCandle.low) {
+            const breakOrder = getBearishBreakOrder(
+              primary.base,
+              minLowCandle,
+              fiveSecondCandles
+            );
+
+            if (breakOrder === "min-first") {
+              primary.min = primary.break;
+              primary.breakMin = true;
+            } else if (breakOrder === "break-first") {
+              primary.min = minLowCandle;
+              primary.bearishCh = primary.break;
             }
           } else {
+            primary.min = minLowCandle;
           }
         } else {
+          primary.base = null;
+          primary.break = null;
         }
-      }
 
-      if (primary.bearishCh !== null) {}
+        await primary.save();
+      }
+    }
+
+    if (primary.bearishCh !== null) {
+      const choch = createChochFromPrimary(primary);
+
+      await resetChoch(primary, "bullish");
+      await resetChoch(secondary, "");
+
+      return choch;
     }
   }
 
-  // BEARISH -> SECONDARY / FIND CHOCH
+  //===================================================================//
+  //              BEARISH -> SECONDARY / FIND CHOCH                   //
+  //===================================================================//
+
   if (
     primary.type === "bearish" &&
     primary.base !== null &&
@@ -172,69 +208,181 @@ export async function chochDetector(
     primary.bearishCh === null
   ) {
     if (secondary.base === null && primary.break.index < candle.index) {
-      if (previousCandle?.high >= candle.high) {}
+      if (previousCandle?.high >= candle.high) {
+        secondary.base = previousCandle;
+        secondary.type = "bearish";
+        await secondary.save();
+      }
     }
 
-    if (secondary.base !== null) {
-      if (candle.high > secondary.base.high) {}
+    if (secondary.base !== null && secondary.min === null) {
+      if (secondary.break === null && candle.high > secondary.base.high) {
+        secondary.break = candle;
+        await secondary.save();
+      }
 
       if (secondary.break !== null) {
+        const minLowCandle = await findMinCandle(
+          secondary.base.index,
+          secondary.break.index
+        );
+
         if (minLowCandle) {
           if (minLowCandle.low < secondary.base.low) {
-            if (minLowCandle.low > secondary.break.low) {
-              if (breakMin) {
-              } else {
+            if (secondary.break.low < minLowCandle.low) {
+              const breakOrder = getBearishBreakOrder(
+                secondary.base,
+                minLowCandle,
+                fiveSecondCandles
+              );
+
+              if (breakOrder === "min-first") {
+                secondary.min = secondary.break;
+                secondary.breakMin = true;
+              } else if (breakOrder === "break-first") {
+                secondary.min = minLowCandle;
+                secondary.bearishCh = secondary.break;
               }
             } else {
+              secondary.min = minLowCandle;
             }
           } else {
+            secondary.base = null;
+            secondary.break = null;
           }
-        }
 
-        if (secondary.min !== null) {}
-        if (secondary.bearishCh !== null) {}
+          await secondary.save();
+        }
       }
+    }
+
+    // A completed secondary CHOCH must be returned before secondary is reset.
+    if (secondary.bearishCh !== null) {
+      const choch = createChochFromPrimary(secondary);
+
+      await resetChoch(primary, "bullish");
+      await resetChoch(secondary, "");
+
+      return choch;
+    }
+
+    // A valid secondary structure becomes the new primary structure.
+    if (secondary.min !== null) {
+      const nextPrimary = {
+        base: secondary.base,
+        break: secondary.break,
+        min: secondary.min,
+        max: null,
+        bullishCh: null,
+        bearishCh: null,
+        breakMin: secondary.breakMin,
+        breakMax: false,
+      };
+
+      await resetChoch(primary, "bearish");
+      Object.assign(primary, nextPrimary);
+      await primary.save();
+      await resetChoch(secondary, "");
     }
 
     if (
       primary.min !== null &&
       primary.bearishCh === null &&
       primary.min.low > candle.low
-    ) {}
+    ) {
+      primary.bearishCh = candle;
+      primary.max = await findMaxCandle(primary.break.index, candle.index);
+      await primary.save();
+
+      const choch = createChochFromPrimary(primary);
+
+      await resetChoch(primary, "bullish");
+      await resetChoch(secondary, "");
+
+      return choch;
+    }
   }
 
-  // BULLISH -> WAITING BASE
+  //===================================================================//
+  //                   BULLISH -> WAITING BASE                         //
+  //===================================================================//
+
   if (primary.type === "bullish" && primary.base === null) {
-    if (previousCandle?.low <= candle.low) {}
-    if (specialBullishChoch) {}
+    if (previousCandle?.low <= candle.low) {
+      primary.base = previousCandle;
+      await primary.save();
+    }
+
+    const specialChoch = await createBullishSpecialChoch(candle, primary);
+
+    if (specialChoch) {
+      return specialChoch;
+    }
   }
 
-  // BULLISH -> WAITING BREAK
+  //===================================================================//
+  //                   BULLISH -> WAITING BREAK                        //
+  //===================================================================//
+
   if (
     primary.type === "bullish" &&
     primary.base !== null &&
-    primary.break === null
+    primary.max === null &&
+    primary.bullishCh === null
   ) {
-    if (candle.low < primary.base.low) {
-    } else {
-      if (specialBullishChoch) {}
+    if (primary.break === null && candle.low < primary.base.low) {
+      primary.break = candle;
+      await primary.save();
     }
 
     if (primary.break !== null) {
+      const maxHighCandle = await findMaxCandle(
+        primary.base.index,
+        primary.break.index
+      );
+
       if (maxHighCandle) {
         if (maxHighCandle.high > primary.base.high) {
-          if (breakMax) {
+          if (primary.break.high > maxHighCandle.high) {
+            const breakOrder = getBullishBreakOrder(
+              primary.base,
+              maxHighCandle,
+              fiveSecondCandles
+            );
+
+            if (breakOrder === "max-first") {
+              primary.max = primary.break;
+              primary.breakMax = true;
+            } else if (breakOrder === "break-first") {
+              primary.max = maxHighCandle;
+              primary.bullishCh = primary.break;
+            }
           } else {
+            primary.max = maxHighCandle;
           }
         } else {
+          primary.base = null;
+          primary.break = null;
         }
-      }
 
-      if (primary.bearishCh !== null) {}
+        await primary.save();
+      }
+    }
+
+    if (primary.bullishCh !== null) {
+      const choch = createChochFromPrimary(primary);
+
+      await resetChoch(primary, "bearish");
+      await resetChoch(secondary, "");
+
+      return choch;
     }
   }
 
-  // BULLISH -> SECONDARY / FIND CHOCH
+  //===================================================================//
+  //              BULLISH -> SECONDARY / FIND CHOCH                   //
+  //===================================================================//
+
   if (
     primary.type === "bullish" &&
     primary.base !== null &&
@@ -243,36 +391,286 @@ export async function chochDetector(
     primary.bullishCh === null
   ) {
     if (secondary.base === null && primary.break.index < candle.index) {
-      if (previousCandle?.low <= candle.low) {}
+      if (previousCandle?.low <= candle.low) {
+        secondary.base = previousCandle;
+        secondary.type = "bullish";
+        await secondary.save();
+      }
     }
 
-    if (secondary.base !== null) {
-      if (candle.low < secondary.base.low) {}
+    if (secondary.base !== null && secondary.max === null) {
+      if (secondary.break === null && candle.low < secondary.base.low) {
+        secondary.break = candle;
+        await secondary.save();
+      }
 
       if (secondary.break !== null) {
+        const maxHighCandle = await findMaxCandle(
+          secondary.base.index,
+          secondary.break.index
+        );
+
         if (maxHighCandle) {
           if (maxHighCandle.high > secondary.base.high) {
-            if (maxHighCandle.high < secondary.break.high) {
-              if (breakMax) {
-              } else {
+            if (secondary.break.high > maxHighCandle.high) {
+              const breakOrder = getBullishBreakOrder(
+                secondary.base,
+                maxHighCandle,
+                fiveSecondCandles
+              );
+
+              if (breakOrder === "max-first") {
+                secondary.max = secondary.break;
+                secondary.breakMax = true;
+              } else if (breakOrder === "break-first") {
+                secondary.max = maxHighCandle;
+                secondary.bullishCh = secondary.break;
               }
             } else {
+              secondary.max = maxHighCandle;
             }
           } else {
+            secondary.base = null;
+            secondary.break = null;
           }
-        }
 
-        if (secondary.max !== null) {}
-        if (secondary.bullishCh !== null) {}
+          await secondary.save();
+        }
       }
+    }
+
+    // A completed secondary CHOCH must be returned before secondary is reset.
+    if (secondary.bullishCh !== null) {
+      const choch = createChochFromPrimary(secondary);
+
+      await resetChoch(primary, "bearish");
+      await resetChoch(secondary, "");
+
+      return choch;
+    }
+
+    // A valid secondary structure becomes the new primary structure.
+    if (secondary.max !== null) {
+      const nextPrimary = {
+        base: secondary.base,
+        break: secondary.break,
+        min: null,
+        max: secondary.max,
+        bullishCh: null,
+        bearishCh: null,
+        breakMin: false,
+        breakMax: secondary.breakMax,
+      };
+
+      await resetChoch(primary, "bullish");
+      Object.assign(primary, nextPrimary);
+      await primary.save();
+      await resetChoch(secondary, "");
     }
 
     if (
       primary.max !== null &&
       primary.bullishCh === null &&
       primary.max.high < candle.high
-    ) {}
+    ) {
+      primary.bullishCh = candle;
+      primary.min = await findMinCandle(primary.break.index, candle.index);
+      await primary.save();
+
+      const choch = createChochFromPrimary(primary);
+
+      await resetChoch(primary, "bearish");
+      await resetChoch(secondary, "");
+
+      return choch;
+    }
   }
 
   return null;
+}
+
+//=======================================================================//
+//                     BEARISH / BULLISH BREAK ORDER                    //
+//=======================================================================//
+
+function getBearishBreakOrder(base, min, fiveSecondCandles) {
+  if (!Array.isArray(fiveSecondCandles) || fiveSecondCandles.length === 0) {
+    // Historical M1 candles have no M5s detail: assume Min was broken first.
+    return "min-first";
+  }
+
+  for (const candle of fiveSecondCandles) {
+    const breakHit = candle.high >= base.high;
+    const minHit = candle.low <= min.low;
+
+    // If both happen in one M5s candle, Break is considered first.
+    if (breakHit) {
+      return "break-first";
+    }
+
+    if (minHit) {
+      return "min-first";
+    }
+  }
+
+  return null;
+}
+
+function getBullishBreakOrder(base, max, fiveSecondCandles) {
+  if (!Array.isArray(fiveSecondCandles) || fiveSecondCandles.length === 0) {
+    // Historical M1 candles have no M5s detail: assume Max was broken first.
+    return "max-first";
+  }
+
+  for (const candle of fiveSecondCandles) {
+    const breakHit = candle.low <= base.low;
+    const maxHit = candle.high >= max.high;
+
+    // If both happen in one M5s candle, Break is considered first.
+    if (breakHit) {
+      return "break-first";
+    }
+
+    if (maxHit) {
+      return "max-first";
+    }
+  }
+
+  return null;
+}
+
+//=======================================================================//
+//                           FIND MIN / MAX CANDLE                      //
+//=======================================================================//
+
+async function findMinCandle(fromIndex, toIndex) {
+  return MinuteCandle.findOne({
+    index: {
+      $gt: fromIndex,
+      $lt: toIndex,
+    },
+  })
+    .sort({ low: 1, index: 1 })
+    .lean();
+}
+
+async function findMaxCandle(fromIndex, toIndex) {
+  return MinuteCandle.findOne({
+    index: {
+      $gt: fromIndex,
+      $lt: toIndex,
+    },
+  })
+    .sort({ high: -1, index: 1 })
+    .lean();
+}
+
+//=======================================================================//
+//                     CREATE BEARISH / BULLISH SPECIAL CHOCH           //
+//=======================================================================//
+
+async function createBearishSpecialChoch(candle, primary) {
+  const lastChoch = await MinuteChoch.findOne().sort({ index: -1 }).lean();
+
+  if (!lastChoch?.min || !lastChoch?.bullishCh) {
+    return null;
+  }
+
+  if (lastChoch.min.low <= candle.low) {
+    return null;
+  }
+
+  const maxHighCandle = await findMaxCandle(
+    lastChoch.bullishCh.index,
+    candle.index
+  );
+
+  if (!maxHighCandle) {
+    return null;
+  }
+
+  primary.base = null;
+  primary.bullishCh = lastChoch.bullishCh;
+  primary.bearishCh = candle;
+  primary.max = maxHighCandle;
+
+  const choch = createChochFromPrimary(primary);
+
+  await resetChoch(primary, "bullish");
+
+  return choch;
+}
+
+async function createBullishSpecialChoch(candle, primary) {
+  const lastChoch = await MinuteChoch.findOne().sort({ index: -1 }).lean();
+
+  if (!lastChoch?.max || !lastChoch?.bearishCh) {
+    return null;
+  }
+
+  if (lastChoch.max.high >= candle.high) {
+    return null;
+  }
+
+  const minLowCandle = await findMinCandle(
+    lastChoch.bearishCh.index,
+    candle.index
+  );
+
+  if (!minLowCandle) {
+    return null;
+  }
+
+  primary.base = null;
+  primary.bearishCh = lastChoch.bearishCh;
+  primary.bullishCh = candle;
+  primary.min = minLowCandle;
+
+  const choch = createChochFromPrimary(primary);
+
+  await resetChoch(primary, "bearish");
+
+  return choch;
+}
+
+//=======================================================================//
+//                         CREATE CHOCH FROM STATE                      //
+//=======================================================================//
+
+function createChochFromPrimary(source) {
+  const index =
+    source.type === "bearish"
+      ? (source.bearishCh?.index ?? source.bullishCh?.index)
+      : (source.bullishCh?.index ?? source.bearishCh?.index);
+
+  return {
+    index,
+    type: source.type,
+    base: source.base,
+    break: source.break,
+    min: source.min,
+    max: source.max,
+    bullishCh: source.bullishCh,
+    bearishCh: source.bearishCh,
+    breakMin: source.breakMin,
+    breakMax: source.breakMax,
+  };
+}
+
+//=======================================================================//
+//                              RESET CHOCH                              //
+//=======================================================================//
+
+async function resetChoch(doc, type) {
+  doc.type = type;
+  doc.base = null;
+  doc.break = null;
+  doc.min = null;
+  doc.max = null;
+  doc.bearishCh = null;
+  doc.bullishCh = null;
+  doc.breakMin = false;
+  doc.breakMax = false;
+
+  return doc.save();
 }
