@@ -31,7 +31,7 @@ export async function detectChoChs(fromIndex = 0) {
     const fiveSecondCandles =
       candle.index === lastCandle?.index ? temporaryFiveSecondCandles : [];
 
-    const choch = await chockDetector(
+    const choch = await chochDetector(
       candle,
       primary,
       secondary,
@@ -101,13 +101,13 @@ export async function getOrCreateTempChoch() {
 //                           MINUTE CHOCH DETECTOR                       //
 //=======================================================================//
 
-export async function chockDetector(
+export async function chochDetector(
   candle,
   primary,
   secondary,
   fiveSecondCandles = []
 ) {
-  // Reserved for the five-second CHOCH checks implemented in the next step.
+  // Five-second candles come from the caller's in-memory snapshot; never query them here.
   void fiveSecondCandles;
 
   if (!primary || !secondary) {
