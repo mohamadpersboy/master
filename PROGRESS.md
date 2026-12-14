@@ -12,7 +12,7 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 - `detectChoChs` returns detected CHOCH objects; persistence is handled by the API route, not by the detector.
 - `chochDetector` returns detected CHOCH objects; it does not persist final CHOCH records. The API route persists returned records.
 - Primary, Secondary, and Special CHOCH detection use the approved rules from the project conversation.
-- Bearish and Bullish flows are mirrored: Base/Break/Min/Max and CH event detection use High/Low inversions.
+- Bearish and Bullish flows are mirrored: Base/Break/Min/Max and CH event detection use High/Low inversions. Base pivots are strict: previous High > current High for Bearish; previous Low < current Low for Bullish.
 - Min/Max selection uses the strict index range: `base.index < candle.index < break.index`.
 - Bearish `breakMin` is checked when `break.low < min.low`; Bullish `breakMax` is checked when `break.high > max.high`.
 - The 12 five-second candles are passed only for the latest live M1 candle; earlier M1 candles receive an empty array. The detector uses the supplied array as-is and never fetches or slices it.
@@ -28,6 +28,7 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 - Corrected the old ZIP implementation defects: inverted break-order interpretation, Bullish assignment to `min` instead of `max`, and Secondary reset-before-return behavior.
 - Reused the caller-provided five-second snapshot without fetching or slicing it in the detector.
 - Code commit: `b905a3bd43c0d52018dfef8aabe55d17bede32ed`
+- Strict Base pivot correction: `14987ee502e00613252b88e663daa055abaff99d`
 - Snapshot handling correction: `e07a891fb8effbea494dde0b4d94bce805dab306`
 - Strategy/progress record: `0f098f816128e615e273ced7188074cc6b8fab38`
 
