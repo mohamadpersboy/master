@@ -1,41 +1,26 @@
 import { NextResponse } from "next/server";
 
 import connectDB from "@/lib/mongodb";
+import Config from "@/models/config.model";
+import MinuteCandle from "@/models/minute-candle.model";
 import MinuteChoch from "@/models/minute-choch.model";
 import { detectChoChs } from "@/services/chochs/minute-choch.service";
 
 export const runtime = "nodejs";
 
-export async function POST(request) {
+export async function POST() {
   try {
-    const { searchParams } = new URL(request.url);
-    const rawFromIndex = searchParams.get("fromIndex");
-    const fromIndex = rawFromIndex === null ? 0 : Number(rawFromIndex);
-
-    if (!Number.isInteger(fromIndex) || fromIndex < 0) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "fromIndex must be a non-negative integer.",
-        },
-        { status: 400 }
-      );
-    }
-
     await connectDB();
 
-    const detectedChoChs = await detectChoChs(fromIndex);
+    let config = await Config.findOne();
 
-    if (detectedChoChs.length === 0) {
-      return NextResponse.json({
-        success: true,
-        detected: 0,
-        inserted: 0,
-        data: [],
-      });
+    if (!config) {
+      config = await Config.create({});
     }
 
-    // Defensively deduplicate the batch before issuing database writes.
+    const fromIndex = config.lastMinuteChochCheckIndex ?? 0;
+    const detectedChoChs = await detectChoChs(fromIndex);
+
     const uniqueChoChs = [];
     const detectedKeys = new Set();
 
@@ -50,29 +35,51 @@ export async function POST(request) {
       uniqueChoChs.push(choch);
     }
 
-    // The unique compound index makes these upserts safe to retry.
-    const operations = uniqueChoChs.map((choch) => ({
-      updateOne: {
-        filter: { index: choch.index, type: choch.type },
-        update: { $setOnInsert: choch },
-        upsert: true,
-      },
-    }));
+    let inserted = 0;
+    let insertedChoChs = [];
 
-    const result = await MinuteChoch.bulkWrite(operations, {
-      ordered: false,
-    });
+    if (uniqueChoChs.length > 0) {
+      const operations = uniqueChoChs.map((choch) => ({
+        updateOne: {
+          filter: { index: choch.index, type: choch.type },
+          update: { $setOnInsert: choch },
+          upsert: true,
+        },
+      }));
 
-    const insertedIds = Object.values(result.upsertedIds || {});
-    const insertedChoChs =
-      insertedIds.length > 0
-        ? await MinuteChoch.find({ _id: { $in: insertedIds } }).lean()
-        : [];
+      const result = await MinuteChoch.bulkWrite(operations, {
+        ordered: false,
+      });
+
+      inserted = result.upsertedCount;
+
+      const insertedIds = Object.values(result.upsertedIds || {});
+      insertedChoChs =
+        insertedIds.length > 0
+          ? await MinuteChoch.find({ _id: { $in: insertedIds } }).lean()
+          : [];
+    }
+
+    // Advance the checkpoint to the last candle processed, even when no
+    // CHOCH was detected. Otherwise the same candles would be scanned again.
+    const lastProcessedCandle = await MinuteCandle.findOne({
+      index: { $gt: fromIndex },
+    })
+      .sort({ index: -1 })
+      .select({ index: 1 })
+      .lean();
+
+    if (lastProcessedCandle) {
+      config.lastMinuteChochCheckIndex = lastProcessedCandle.index;
+      await config.save();
+    }
 
     return NextResponse.json({
       success: true,
+      fromIndex,
+      lastCheckedIndex: config.lastMinuteChochCheckIndex,
       detected: detectedChoChs.length,
-      inserted: result.upsertedCount,
+      inserted,
       data: insertedChoChs,
     });
   } catch (error) {

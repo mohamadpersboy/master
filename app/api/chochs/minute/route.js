@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 
 import connectDB from "@/lib/mongodb";
+import Config from "@/models/config.model";
 import MinuteChoch from "@/models/minute-choch.model";
+import TempMinuteChoch from "@/models/temp-minute-choch.model";
 
 export const runtime = "nodejs";
 
@@ -69,16 +71,34 @@ export async function GET(request) {
   }
 }
 
-
 export async function DELETE() {
   try {
     await connectDB();
 
-    const result = await MinuteChoch.deleteMany({});
+    const [deletedTempChochs, deletedChochs] = await Promise.all([
+      TempMinuteChoch.deleteMany({}),
+      MinuteChoch.deleteMany({}),
+    ]);
+
+    const config = await Config.findOneAndUpdate(
+      {},
+      { $set: { lastMinuteChochCheckIndex: 0 } },
+      {
+        new: true,
+        upsert: true,
+        setDefaultsOnInsert: true,
+      }
+    );
 
     return NextResponse.json({
       success: true,
-      deleted: result.deletedCount,
+      deleted: {
+        minuteChochs: deletedChochs.deletedCount ?? 0,
+        tempMinuteChochs: deletedTempChochs.deletedCount ?? 0,
+      },
+      reset: {
+        lastMinuteChochCheckIndex: config.lastMinuteChochCheckIndex,
+      },
     });
   } catch (error) {
     console.error("Delete minute CHOCHs error:", error);
