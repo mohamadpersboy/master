@@ -68,3 +68,27 @@ export async function GET(request) {
     );
   }
 }
+
+
+export async function DELETE() {
+  try {
+    await connectDB();
+
+    const result = await MinuteChoch.deleteMany({});
+
+    return NextResponse.json({
+      success: true,
+      deleted: result.deletedCount,
+    });
+  } catch (error) {
+    console.error("Delete minute CHOCHs error:", error);
+
+    return NextResponse.json(
+      {
+        success: false,
+        message: error.message || "Failed to delete minute CHOCHs.",
+      },
+      { status: 500 }
+    );
+  }
+}
