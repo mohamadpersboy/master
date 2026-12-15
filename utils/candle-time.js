@@ -15,7 +15,7 @@ export function formatCandleTimeCompact(timeValue) {
   return `${y}-${m}-${d} ${h}:${min}`;
 }
 
-export function transformCandles(allCandles, lastIndex = 0) {
+export function transformCandles(allCandles, lastIndex = null) {
   const keys = ["o", "h", "l", "c", "v", "t"];
   const length = allCandles?.t?.length;
 
@@ -28,8 +28,11 @@ export function transformCandles(allCandles, lastIndex = 0) {
     return [];
   }
 
+  const hasPreviousIndex =
+    Number.isInteger(lastIndex) && lastIndex >= 0;
+
   return allCandles.t.map((timestamp, index) => ({
-    index: lastIndex ? index + lastIndex + 1 : index,
+    index: hasPreviousIndex ? index + lastIndex + 1 : index,
     open: allCandles.o[index],
     high: allCandles.h[index],
     low: allCandles.l[index],

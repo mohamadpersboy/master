@@ -1,5 +1,6 @@
 import farazConfig from "@/lib/faraz";
 import connectDB from "@/lib/mongodb";
+import Config from "@/models/config.model";
 import MinuteCandle from "@/models/minute-candle.model";
 import FifteenMinuteCandle from "@/models/fifteen-minute-candle.model";
 import fetchMinuteCandles from "@/services/candles/fetch-minute-candles";
@@ -113,6 +114,16 @@ export async function initializeCandles({ countback = 1440 } = {}) {
     FifteenMinuteCandle.insertMany(quarterCandles),
   ]);
 
+  let config = await Config.findOne();
+
+  if (!config) {
+    config = await Config.create({});
+  }
+
+  config.lastMinuteCandleIndex = insertedMinutes.at(-1)?.index ?? 0;
+  config.lastQuarterCandleIndex = insertedQuarters.at(-1)?.index ?? 0;
+  await config.save();
+
   const latestQuarterCandle = quarterCandles[quarterCandles.length - 1];
   const latestQuarterStart = latestQuarterCandle.time;
   const latestQuarterEnd = latestQuarterStart + FIFTEEN_MINUTES_SECONDS;
@@ -152,11 +163,13 @@ export async function initializeCandles({ countback = 1440 } = {}) {
       previousCount: previousMinuteCount,
       deletedCount: previousMinuteCount,
       insertedCount: insertedMinutes.length,
+      lastSavedIndex: config.lastMinuteCandleIndex,
     },
     quarter: {
       previousCount: previousQuarterCount,
       deletedCount: previousQuarterCount,
       insertedCount: insertedQuarters.length,
+      lastSavedIndex: config.lastQuarterCandleIndex,
     },
     temporary: {
       fiveSecond: {
@@ -181,7 +194,6 @@ export async function initializeCandles({ countback = 1440 } = {}) {
 export function getInitializedCandleSnapshot(symbol = farazConfig.symbol) {
   return initializedSnapshots.get(symbol || "default") ?? null;
 }
-
 
 export function setInitializedCandleSnapshot(snapshot) {
   if (!snapshot || typeof snapshot !== "object") {

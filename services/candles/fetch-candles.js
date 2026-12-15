@@ -18,7 +18,7 @@ export default async function fetchCandles({
   from,
   to,
   countback = 0,
-  lastIndex = 0,
+  lastIndex = null,
 } = {}) {
   const normalizedResolution = String(resolution);
 

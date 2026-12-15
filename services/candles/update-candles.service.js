@@ -1,5 +1,6 @@
 import farazConfig from "@/lib/faraz";
 import connectDB from "@/lib/mongodb";
+import Config from "@/models/config.model";
 import MinuteCandle from "@/models/minute-candle.model";
 import FifteenMinuteCandle from "@/models/fifteen-minute-candle.model";
 import fetchMinuteCandles from "@/services/candles/fetch-minute-candles";
@@ -78,10 +79,12 @@ export async function updateCandles() {
       fetchMinuteCandles({
         from: latestMinute.time + ONE_MINUTE_SECONDS,
         to: now,
+        lastIndex: latestMinute.index,
       }),
       fetchQuarterCandles({
         from: latestQuarter.time + FIFTEEN_MINUTES_SECONDS,
         to: now,
+        lastIndex: latestQuarter.index,
       }),
       fetchFiveSecondCandles({
         from: currentMinuteStart,
@@ -106,6 +109,21 @@ export async function updateCandles() {
     insertMissingCandles(MinuteCandle, newMinutes),
     insertMissingCandles(FifteenMinuteCandle, newQuarters),
   ]);
+
+  const [latestSavedMinute, latestSavedQuarter] = await Promise.all([
+    MinuteCandle.findOne({}).sort({ index: -1 }).lean(),
+    FifteenMinuteCandle.findOne({}).sort({ index: -1 }).lean(),
+  ]);
+
+  let config = await Config.findOne();
+
+  if (!config) {
+    config = await Config.create({});
+  }
+
+  config.lastMinuteCandleIndex = latestSavedMinute?.index ?? 0;
+  config.lastQuarterCandleIndex = latestSavedQuarter?.index ?? 0;
+  await config.save();
 
   const fiveSecondCandles = sortByTime(
     (Array.isArray(fetchedFiveSeconds) ? fetchedFiveSeconds : []).filter(
@@ -153,11 +171,13 @@ export async function updateCandles() {
       previousLatestTime: latestMinute.time,
       latestTime: newMinutes.at(-1)?.time ?? latestMinute.time,
       insertedCount: insertedMinutes,
+      lastSavedIndex: config.lastMinuteCandleIndex,
     },
     quarter: {
       previousLatestTime: latestQuarter.time,
       latestTime: newQuarters.at(-1)?.time ?? latestQuarter.time,
       insertedCount: insertedQuarters,
+      lastSavedIndex: config.lastQuarterCandleIndex,
     },
     temporary: {
       fiveSecond: { count: fiveSecondCandles.length, expectedMax: 12 },

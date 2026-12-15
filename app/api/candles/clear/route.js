@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import connectDB from "@/lib/mongodb";
+import Config from "@/models/config.model";
 import MinuteCandle from "@/models/minute-candle.model";
 import FifteenMinuteCandle from "@/models/fifteen-minute-candle.model";
 import { clearInitializedCandleSnapshots } from "@/services/candles/initialize-candles.service";
@@ -17,6 +18,21 @@ export async function DELETE() {
       FifteenMinuteCandle.deleteMany({}),
     ]);
 
+    const config = await Config.findOneAndUpdate(
+      {},
+      {
+        $set: {
+          lastMinuteCandleIndex: 0,
+          lastQuarterCandleIndex: 0,
+        },
+      },
+      {
+        new: true,
+        upsert: true,
+        setDefaultsOnInsert: true,
+      }
+    );
+
     clearInitializedCandleSnapshots();
     clearCachedMinuteCandlesAfterQuarter();
 
@@ -25,6 +41,10 @@ export async function DELETE() {
       deleted: {
         minute: minuteResult.deletedCount ?? 0,
         quarter: quarterResult.deletedCount ?? 0,
+      },
+      reset: {
+        lastMinuteCandleIndex: config.lastMinuteCandleIndex,
+        lastQuarterCandleIndex: config.lastQuarterCandleIndex,
       },
       temporary: {
         cleared: true,
