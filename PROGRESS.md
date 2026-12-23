@@ -18,6 +18,7 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 - The 12 five-second candles belong to the latest closed M1 candle and are passed only for it; earlier M1 candles receive an empty array, because Faraz does not return old five-second candles.
 - Faraz returns every candle from `from` until now, so five-second candles are requested with `from` set to the opening time of the latest closed minute, and only the candles inside that minute are kept. The detector matches them to the M1 candle by time and never fetches.
 - When the supplied five-second array is empty, or cannot settle the order, assume Min/Max is broken before Break. When both events occur in one five-second candle, assume Break occurred first.
+- In five-second candles, touching the Base or Min/Max price exactly counts as breaking it (kept for now by decision, 2026-12-23). On M1 candles, Break still requires price to go beyond Base.
 - Secondary breakMin/breakMax uses exactly the same event-order rules as Primary. A completed Secondary CHOCH is returned before resetting its state; otherwise its completed structure is transferred to Primary.
 - Special CHOCH checks the latest persisted MinuteChoch and returns an object to the API route; it does not write directly to MinuteChoch.
 

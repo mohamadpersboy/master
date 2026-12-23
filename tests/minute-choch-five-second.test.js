@@ -233,6 +233,22 @@ describe.each([
     expectChoch(await detectChoChs(0));
   });
 
+  it("an exact touch of Base counts as breaking it", async () => {
+    setup(type, { breakMinute: [[110, 104], [98, 93], [112, 104]] });
+    at(NEXT_TIME + 2);
+    await updateCandles();
+
+    expectChoch(await detectChoChs(0));
+  });
+
+  it("an exact touch of Min/Max counts as breaking it", async () => {
+    setup(type, { breakMinute: [[101, 95], [112, 104], [98, 93]] });
+    at(NEXT_TIME + 2);
+    await updateCandles();
+
+    expectMovedExtreme(await detectChoChs(0));
+  });
+
   it("assumes Min/Max first when no five-second candles exist", async () => {
     setup(type, { breakMinute: BASE_THEN_EXTREME });
     feed["5s"] = [];
