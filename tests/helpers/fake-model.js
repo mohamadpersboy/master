@@ -3,6 +3,7 @@ const OPERATORS = {
   $gt: (value, limit) => value > limit,
   $gte: (value, limit) => value >= limit,
   $lt: (value, limit) => value < limit,
+  $nin: (value, list) => !list.includes(value),
 };
 
 function matches(doc, filter) {
@@ -64,7 +65,20 @@ export function createFakeModel() {
     },
     bulkWrite: async (operations) => {
       let upsertedCount = 0;
-      for (const { updateOne } of operations) {
+      for (const { updateOne, replaceOne, deleteMany } of operations) {
+        if (deleteMany) {
+          model.docs = model.docs.filter(
+            (doc) => !matches(doc, deleteMany.filter)
+          );
+          continue;
+        }
+        if (replaceOne) {
+          model.docs = model.docs.filter(
+            (doc) => !matches(doc, replaceOne.filter)
+          );
+          model.docs.push(replaceOne.replacement);
+          continue;
+        }
         if (!model.docs.some((doc) => matches(doc, updateOne.filter))) {
           model.docs.push(updateOne.update.$setOnInsert);
           upsertedCount += 1;

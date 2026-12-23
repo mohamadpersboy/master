@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Config from "@/models/config.model";
 import FifteenMinuteCandle from "@/models/fifteen-minute-candle.model";
+import FiveSecondCandle from "@/models/five-second-candle.model";
 import MinuteCandle from "@/models/minute-candle.model";
 import MinuteChoch from "@/models/minute-choch.model";
 import TempMinuteChoch from "@/models/temp-minute-choch.model";
 import {
   clearInitializedCandleSnapshots,
-  getInitializedCandleSnapshot,
   initializeCandles,
 } from "@/services/candles/initialize-candles.service";
 import { updateCandles } from "@/services/candles/update-candles.service";
@@ -27,6 +27,7 @@ const fakeModel = vi.hoisted(() => async () => {
 
 vi.mock("@/models/config.model", fakeModel);
 vi.mock("@/models/fifteen-minute-candle.model", fakeModel);
+vi.mock("@/models/five-second-candle.model", fakeModel);
 vi.mock("@/models/minute-candle.model", fakeModel);
 vi.mock("@/models/minute-choch.model", fakeModel);
 vi.mock("@/models/temp-minute-choch.model", fakeModel);
@@ -124,8 +125,7 @@ function setup(type, { saved = 4, breakMinute, nextMinute = [] }) {
 }
 
 const at = (seconds) => vi.setSystemTime(seconds * 1000);
-const snapshotTimes = () =>
-  getInitializedCandleSnapshot().fiveSecondCandles.map(({ time }) => time);
+const savedTimes = () => FiveSecondCandle.docs.map(({ time }) => time);
 const breakMinuteTimes = Array.from({ length: 12 }, (_, i) => BREAK_TIME + i * 5);
 
 beforeEach(() => {
@@ -133,6 +133,7 @@ beforeEach(() => {
   axios.get.mockReset().mockImplementation(serveFeed);
   clearInitializedCandleSnapshots();
   Config.docs = [];
+  FiveSecondCandle.docs = [];
   MinuteChoch.docs = [];
 });
 
@@ -147,7 +148,7 @@ describe("five-second candles of the latest closed minute", () => {
 
       await updateCandles();
 
-      expect(snapshotTimes()).toEqual(breakMinuteTimes);
+      expect(savedTimes()).toEqual(breakMinuteTimes);
       const request = axios.get.mock.calls
         .map(([url]) => new URL(url).searchParams)
         .find((params) => params.get("resolution") === "5s");
@@ -163,7 +164,7 @@ describe("five-second candles of the latest closed minute", () => {
 
     await initializeCandles({ countback: 10 });
 
-    expect(snapshotTimes()).toEqual(breakMinuteTimes);
+    expect(savedTimes()).toEqual(breakMinuteTimes);
   });
 
   it("does not fill a missing candle from the next minute", async () => {
@@ -173,9 +174,32 @@ describe("five-second candles of the latest closed minute", () => {
 
     await updateCandles();
 
-    expect(snapshotTimes()).toEqual(
+    expect(savedTimes()).toEqual(
       breakMinuteTimes.filter((time) => time !== BREAK_TIME + 30)
     );
+  });
+});
+
+describe("saved five-second candles", () => {
+  it("are replaced when a newer minute closes", async () => {
+    setup("bearish", { breakMinute: BASE_THEN_EXTREME });
+    at(NEXT_TIME + 2);
+    await updateCandles();
+    feed[1].push(candle("bearish", NEXT_TIME, 108, 100));
+    at(NEXT_TIME + 62);
+    await updateCandles();
+
+    expect(savedTimes()).toEqual(breakMinuteTimes.map((time) => time + 60));
+  });
+
+  it("are not duplicated when the same minute is updated twice", async () => {
+    setup("bearish", { breakMinute: BASE_THEN_EXTREME });
+    at(NEXT_TIME + 2);
+    await updateCandles();
+    at(NEXT_TIME + 30);
+    await updateCandles();
+
+    expect(savedTimes()).toEqual(breakMinuteTimes);
   });
 });
 
@@ -278,7 +302,16 @@ describe.each([
     expectMovedExtreme(await detectChoChs(0));
   });
 
-  it("ignores a snapshot that belongs to an older minute", async () => {
+  it("still finds the candles after server memory is lost", async () => {
+    setup(type, { breakMinute: BASE_THEN_EXTREME });
+    at(NEXT_TIME + 2);
+    await updateCandles();
+    clearInitializedCandleSnapshots();
+
+    expectChoch(await detectChoChs(0));
+  });
+
+  it("ignores saved candles that belong to an older minute", async () => {
     setup(type, { breakMinute: BASE_THEN_EXTREME });
     feed["5s"] = fiveSeconds(type, BREAK_TIME - 60, BASE_THEN_EXTREME);
     MinuteCandle.docs = MinuteCandle.docs.slice(0, 4);
