@@ -5,11 +5,10 @@ import MinuteCandle from "@/models/minute-candle.model";
 import FifteenMinuteCandle from "@/models/fifteen-minute-candle.model";
 import fetchMinuteCandles from "@/services/candles/fetch-minute-candles";
 import fetchQuarterCandles from "@/services/candles/fetch-quarter-candles";
-import fetchFiveSecondCandles from "@/services/candles/fetch-five-second-candles";
+import { fetchClosedMinuteFiveSecondCandles } from "@/services/candles/fetch-five-second-candles";
 import fetchMinuteCandlesAfterQuarter from "@/services/candles/fetch-minute-candles-after-quarter";
 
 const ONE_MINUTE_SECONDS = 60;
-const FIVE_SECONDS = 5;
 const FIFTEEN_MINUTES_SECONDS = 15 * ONE_MINUTE_SECONDS;
 
 const initializedSnapshots = new Map();
@@ -20,7 +19,7 @@ function sortByTime(candles = []) {
 
 /**
  * Initialize the five candle datasets used by the trading engine:
- * 1. Completed 5-second candles from the current minute (memory only).
+ * 1. The 5-second candles that compose the latest closed M1 candle (memory only).
  * 2. Persisted one-minute candle history.
  * 3. Persisted completed fifteen-minute candle history.
  * 4. Completed one-minute candles after the latest completed M15 candle (memory only).
@@ -35,7 +34,6 @@ export async function initializeCandles({ countback = 1440 } = {}) {
 
   const now = Math.floor(Date.now() / 1000);
   const currentMinuteStart = Math.floor(now / ONE_MINUTE_SECONDS) * ONE_MINUTE_SECONDS;
-  const completedFiveSecondBoundary = Math.floor(now / FIVE_SECONDS) * FIVE_SECONDS;
 
   const [previousMinuteCount, previousQuarterCount] = await Promise.all([
     MinuteCandle.countDocuments({}),
@@ -84,24 +82,9 @@ export async function initializeCandles({ countback = 1440 } = {}) {
     };
   }
 
-  // Fetch only the current minute's 5-second candles. Keep closed candles in memory.
-  const fetchedFiveSecondCandles = await fetchFiveSecondCandles({
-    from: currentMinuteStart,
-    to: now,
-  });
-
-  const fiveSecondCandles = sortByTime(
-    (Array.isArray(fetchedFiveSecondCandles)
-      ? fetchedFiveSecondCandles
-      : []
-    ).filter(
-      (candle) =>
-        Number.isFinite(candle.time) &&
-        candle.time >= currentMinuteStart &&
-        candle.time < completedFiveSecondBoundary &&
-        candle.time + FIVE_SECONDS <= now
-    )
-  ).slice(-12);
+  const fiveSecondCandles = await fetchClosedMinuteFiveSecondCandles(
+    minuteCandles.at(-1).time
+  );
 
   // Replace persisted history only after both history fetches succeeded.
   await Promise.all([

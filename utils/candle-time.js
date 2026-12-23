@@ -46,3 +46,15 @@ export function transformCandles(allCandles, lastIndex = null) {
 export function convertOneMinToFifteen(time) {
   return time - (time % 900);
 }
+
+/**
+ * Keep only the five-second candles that belong to the minute starting at
+ * minuteTime (candle times are opening times), ordered by time.
+ */
+export function selectMinuteFiveSecondCandles(candles, minuteTime) {
+  return (Array.isArray(candles) ? candles : [])
+    .filter(
+      (candle) => candle.time >= minuteTime && candle.time < minuteTime + 60
+    )
+    .sort((a, b) => a.time - b.time);
+}

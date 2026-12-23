@@ -5,12 +5,11 @@ import MinuteCandle from "@/models/minute-candle.model";
 import FifteenMinuteCandle from "@/models/fifteen-minute-candle.model";
 import fetchMinuteCandles from "@/services/candles/fetch-minute-candles";
 import fetchQuarterCandles from "@/services/candles/fetch-quarter-candles";
-import fetchFiveSecondCandles from "@/services/candles/fetch-five-second-candles";
+import { fetchClosedMinuteFiveSecondCandles } from "@/services/candles/fetch-five-second-candles";
 import fetchMinuteCandlesAfterQuarter from "@/services/candles/fetch-minute-candles-after-quarter";
 import { setInitializedCandleSnapshot } from "@/services/candles/initialize-candles.service";
 
 const ONE_MINUTE_SECONDS = 60;
-const FIVE_SECONDS = 5;
 const FIFTEEN_MINUTES_SECONDS = 15 * ONE_MINUTE_SECONDS;
 
 function sortByTime(candles = []) {
@@ -58,8 +57,6 @@ export async function updateCandles() {
   const now = Math.floor(Date.now() / 1000);
   const currentMinuteStart =
     Math.floor(now / ONE_MINUTE_SECONDS) * ONE_MINUTE_SECONDS;
-  const completedFiveSecondBoundary =
-    Math.floor(now / FIVE_SECONDS) * FIVE_SECONDS;
 
   const [latestMinute, latestQuarter] = await Promise.all([
     MinuteCandle.findOne({}).sort({ time: -1 }).lean(),
@@ -74,23 +71,18 @@ export async function updateCandles() {
     };
   }
 
-  const [fetchedMinutes, fetchedQuarters, fetchedFiveSeconds] =
-    await Promise.all([
-      fetchMinuteCandles({
-        from: latestMinute.time + ONE_MINUTE_SECONDS,
-        to: now,
-        lastIndex: latestMinute.index,
-      }),
-      fetchQuarterCandles({
-        from: latestQuarter.time + FIFTEEN_MINUTES_SECONDS,
-        to: now,
-        lastIndex: latestQuarter.index,
-      }),
-      fetchFiveSecondCandles({
-        from: currentMinuteStart,
-        to: now,
-      }),
-    ]);
+  const [fetchedMinutes, fetchedQuarters] = await Promise.all([
+    fetchMinuteCandles({
+      from: latestMinute.time + ONE_MINUTE_SECONDS,
+      to: now,
+      lastIndex: latestMinute.index,
+    }),
+    fetchQuarterCandles({
+      from: latestQuarter.time + FIFTEEN_MINUTES_SECONDS,
+      to: now,
+      lastIndex: latestQuarter.index,
+    }),
+  ]);
 
   const newMinutes = completedCandles(
     fetchedMinutes,
@@ -125,15 +117,10 @@ export async function updateCandles() {
   config.lastQuarterCandleIndex = latestSavedQuarter?.index ?? 0;
   await config.save();
 
-  const fiveSecondCandles = sortByTime(
-    (Array.isArray(fetchedFiveSeconds) ? fetchedFiveSeconds : []).filter(
-      (candle) =>
-        Number.isFinite(candle.time) &&
-        candle.time >= currentMinuteStart &&
-        candle.time < completedFiveSecondBoundary &&
-        candle.time + FIVE_SECONDS <= now
-    )
-  ).slice(-12);
+  // Fetched after the M1 save, so it always belongs to the latest saved minute.
+  const fiveSecondCandles = await fetchClosedMinuteFiveSecondCandles(
+    latestSavedMinute.time
+  );
 
   const currentLatestQuarter =
     (await FifteenMinuteCandle.findOne({}).sort({ time: -1 }).lean()) ||

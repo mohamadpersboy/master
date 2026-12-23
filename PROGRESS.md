@@ -15,12 +15,19 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 - Bearish and Bullish flows are mirrored: Base/Break/Min/Max and CH event detection use High/Low inversions. Base pivots are strict: previous High > current High for Bearish; previous Low < current Low for Bullish.
 - Min/Max selection uses the strict index range: `base.index < candle.index < break.index`.
 - Bearish `breakMin` is checked when `break.low < min.low`; Bullish `breakMax` is checked when `break.high > max.high`.
-- The 12 five-second candles are passed only for the latest live M1 candle; earlier M1 candles receive an empty array. The detector uses the supplied array as-is and never fetches or slices it.
-- When the supplied five-second array is empty, assume Min/Max is broken before Break. When both events occur in one five-second candle, assume Break occurred first.
+- The 12 five-second candles belong to the latest closed M1 candle and are passed only for it; earlier M1 candles receive an empty array, because Faraz does not return old five-second candles.
+- Faraz returns every candle from `from` until now, so five-second candles are requested with `from` set to the opening time of the latest closed minute, and only the candles inside that minute are kept. The detector matches them to the M1 candle by time and never fetches.
+- When the supplied five-second array is empty, or cannot settle the order, assume Min/Max is broken before Break. When both events occur in one five-second candle, assume Break occurred first.
+- In five-second candles, touching the Base or Min/Max price exactly counts as breaking it (kept for now by decision, 2026-12-23). On M1 candles, Break still requires price to go beyond Base.
 - Secondary breakMin/breakMax uses exactly the same event-order rules as Primary. A completed Secondary CHOCH is returned before resetting its state; otherwise its completed structure is transferred to Primary.
 - Special CHOCH checks the latest persisted MinuteChoch and returns an object to the API route; it does not write directly to MinuteChoch.
 
 ## Latest change
+
+- Fixed five-second candle timing: they came from the minute still in progress but were applied to the latest closed minute, which missed real CHOCHs and created false ones.
+- Added automated tests for the break-order rules (`npm test`).
+
+## Earlier changes
 
 - Implemented the M1 Primary Bearish/Bullish detection flow.
 - Implemented Secondary detection, including the same corrected `breakMin` / `breakMax` event-order logic as Primary.
@@ -36,4 +43,4 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 
 - GitHub files were fetched again after the writes; the service file and progress record are present on `setup/nextjs-javascript-stack`.
 - No GitHub Actions push runs or commit status checks were returned for the implementation commit.
-- The repository `package.json` has no test script. Runtime and ESLint checks could not be run here because the container could not resolve GitHub to clone the repository.
+- Break-order tests, ESLint and `next build` pass. The tests use made-up candles; nothing has been checked against live Faraz data yet.

@@ -2,6 +2,7 @@ import MinuteCandle from "@/models/minute-candle.model";
 import MinuteChoch from "@/models/minute-choch.model";
 import TempMinuteChoch from "@/models/temp-minute-choch.model";
 import { getInitializedCandleSnapshot } from "@/services/candles/initialize-candles.service";
+import { selectMinuteFiveSecondCandles } from "@/utils/candle-time";
 
 //=======================================================================//
 //                          DETECT MINUTE CHOCH                          //
@@ -28,9 +29,12 @@ export async function detectChoChs(fromIndex = 0) {
   const detectedKeys = new Set();
 
   for (const candle of candles) {
-    // Only the latest live M1 candle receives its 12 in-memory M5s candles.
+    // Only the latest closed M1 candle receives its own M5s candles. Matching by
+    // time keeps a stale snapshot from being applied to a different minute.
     const fiveSecondCandles =
-      candle.index === lastCandle?.index ? temporaryFiveSecondCandles : [];
+      candle.index === lastCandle?.index
+        ? selectMinuteFiveSecondCandles(temporaryFiveSecondCandles, candle.time)
+        : [];
 
     const choch = await chochDetector(
       candle,
@@ -513,7 +517,8 @@ function getBearishBreakOrder(base, min, fiveSecondCandles) {
     }
   }
 
-  return null;
+  // Incomplete M5s data cannot settle the order: use the same assumption.
+  return "min-first";
 }
 
 function getBullishBreakOrder(base, max, fiveSecondCandles) {
@@ -536,7 +541,8 @@ function getBullishBreakOrder(base, max, fiveSecondCandles) {
     }
   }
 
-  return null;
+  // Incomplete M5s data cannot settle the order: use the same assumption.
+  return "max-first";
 }
 
 //=======================================================================//
