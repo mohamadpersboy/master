@@ -7,6 +7,7 @@ import MinuteCandle from "@/models/minute-candle.model";
 import FifteenMinuteCandle from "@/models/fifteen-minute-candle.model";
 import { clearInitializedCandleSnapshots } from "@/services/candles/initialize-candles.service";
 import { clearCachedMinuteCandlesAfterQuarter } from "@/services/candles/fetch-minute-candles-after-quarter";
+import resetMinuteChochs from "@/services/chochs/reset-minute-chochs.service";
 
 export const runtime = "nodejs";
 
@@ -19,6 +20,8 @@ export async function DELETE() {
       FifteenMinuteCandle.deleteMany({}),
       FiveSecondCandle.deleteMany({}),
     ]);
+
+    const deletedChochs = await resetMinuteChochs();
 
     const config = await Config.findOneAndUpdate(
       {},
@@ -44,6 +47,7 @@ export async function DELETE() {
         minute: minuteResult.deletedCount ?? 0,
         quarter: quarterResult.deletedCount ?? 0,
         fiveSecond: fiveSecondResult.deletedCount ?? 0,
+        ...deletedChochs,
       },
       reset: {
         lastMinuteCandleIndex: config.lastMinuteCandleIndex,

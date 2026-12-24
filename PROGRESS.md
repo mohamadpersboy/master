@@ -21,10 +21,12 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 - When the supplied five-second array is empty, or cannot settle the order, assume Min/Max is broken before Break. When both events occur in one five-second candle, assume Break occurred first.
 - In five-second candles, touching the Base or Min/Max price exactly counts as breaking it (kept for now by decision, 2026-12-23). On M1 candles, Break still requires price to go beyond Base.
 - Secondary breakMin/breakMax uses exactly the same event-order rules as Primary. A completed Secondary CHOCH is returned before resetting its state; otherwise its completed structure is transferred to Primary.
+- Wherever stored M1 candles are deleted or replaced (initialize, clear), all CHOCHs and the detection state are deleted too, and detection starts again from the first candle; initialize does this itself. Update only adds newly closed candles, so it keeps existing CHOCHs.
 - Special CHOCH is checked on every candle until Break is found, also after Base is set. It compares with the latest CHOCH, including one found earlier in the same run, and returns an object to the API route; it does not write directly to MinuteChoch.
 
 ## Latest change
 
+- Initialize and clear now also delete CHOCHs, and initialize detects them again from the first candle.
 - Restored the Special CHOCH check while waiting for Break (present in trader-1.0.0, lost in the rewrite) and made it see CHOCHs found earlier in the same run.
 - Candle times are unique in MongoDB, so two overlapping initializations cannot store candles twice.
 - Five-second candles are now kept in MongoDB instead of server memory, so CHOCH detection sees them even when another server instance handles the request.

@@ -7,6 +7,8 @@ import fetchMinuteCandles from "@/services/candles/fetch-minute-candles";
 import fetchQuarterCandles from "@/services/candles/fetch-quarter-candles";
 import { fetchClosedMinuteFiveSecondCandles } from "@/services/candles/fetch-five-second-candles";
 import saveFiveSecondCandles from "@/services/candles/save-five-second-candles";
+import resetMinuteChochs from "@/services/chochs/reset-minute-chochs.service";
+import updateMinuteChochs from "@/services/chochs/update-minute-chochs.service";
 import fetchMinuteCandlesAfterQuarter from "@/services/candles/fetch-minute-candles-after-quarter";
 
 const ONE_MINUTE_SECONDS = 60;
@@ -91,6 +93,7 @@ export async function initializeCandles({ countback = 1440 } = {}) {
   await Promise.all([
     MinuteCandle.deleteMany({}),
     FifteenMinuteCandle.deleteMany({}),
+    resetMinuteChochs(),
   ]);
 
   // The collections are empty now, so the unique index can always be built,
@@ -148,8 +151,12 @@ export async function initializeCandles({ countback = 1440 } = {}) {
 
   initializedSnapshots.set(farazConfig.symbol || "default", snapshot);
 
+  // Candle indexes start over, so CHOCHs are detected again from the first one.
+  const chochs = await updateMinuteChochs();
+
   return {
     success: true,
+    minuteChoch: { detected: chochs.detected, inserted: chochs.inserted },
     minute: {
       previousCount: previousMinuteCount,
       deletedCount: previousMinuteCount,

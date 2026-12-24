@@ -35,7 +35,7 @@ export async function detectChoChs(fromIndex = 0) {
   const chochs = [];
   const detectedKeys = new Set();
 
-  for (const candle of candles) {
+  for (const [position, candle] of candles.entries()) {
     const fiveSecondCandles =
       candle.index === lastCandle.index ? latestFiveSecondCandles : [];
 
@@ -44,7 +44,8 @@ export async function detectChoChs(fromIndex = 0) {
       primary,
       secondary,
       fiveSecondCandles,
-      lastChoch
+      lastChoch,
+      candles[position - 1]
     );
 
     if (!choch) {
@@ -117,7 +118,8 @@ export async function chochDetector(
   primary,
   secondary,
   fiveSecondCandles = [],
-  lastChoch = null
+  lastChoch = null,
+  knownPreviousCandle = null
 ) {
   if (!primary || !secondary) {
     throw new Error("Primary or Secondary CHOCH data not found.");
@@ -127,9 +129,10 @@ export async function chochDetector(
     return null;
   }
 
-  const previousCandle = await MinuteCandle.findOne({
-    index: candle.index - 1,
-  }).lean();
+  // Within a run the previous candle is already loaded; only the first needs a read.
+  const previousCandle =
+    knownPreviousCandle ??
+    (await MinuteCandle.findOne({ index: candle.index - 1 }).lean());
 
   //===================================================================//
   //                  BEARISH -> WAITING BASE                          //

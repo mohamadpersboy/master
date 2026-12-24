@@ -29,6 +29,7 @@ function query(docs, finish) {
       });
       return chain;
     },
+    select: () => chain,
     lean: () => chain,
     then: (resolve, reject) =>
       Promise.resolve(finish(result)).then(resolve, reject),
@@ -62,7 +63,13 @@ export function createFakeModel() {
       return docs;
     },
     deleteMany: async () => {
+      const deletedCount = model.docs.length;
       model.docs = [];
+      return { deletedCount };
+    },
+    findOneAndUpdate: async (_filter, { $set }) => {
+      if (model.docs.length === 0) await model.create({});
+      return Object.assign(model.docs[0], $set);
     },
     bulkWrite: async (operations) => {
       let upsertedCount = 0;
