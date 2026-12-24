@@ -20,6 +20,7 @@ A JavaScript-first Next.js application scaffold.
    ```
 
 3. Copy `.env.example` to `.env.local` and set `MONGODB_URI`.
+   Set `APP_PASSWORD` on any public deployment. Every page and API route then asks for it (HTTP Basic, any username). Without it, the app is open.
 4. Start the development server:
 
    ```bash
