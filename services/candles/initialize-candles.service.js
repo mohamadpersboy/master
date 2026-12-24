@@ -93,6 +93,13 @@ export async function initializeCandles({ countback = 1440 } = {}) {
     FifteenMinuteCandle.deleteMany({}),
   ]);
 
+  // The collections are empty now, so the unique index can always be built,
+  // even if duplicates were stored before it existed.
+  await Promise.all([
+    MinuteCandle.createIndexes(),
+    FifteenMinuteCandle.createIndexes(),
+  ]);
+
   const [insertedMinutes, insertedQuarters] = await Promise.all([
     MinuteCandle.insertMany(minuteCandles),
     FifteenMinuteCandle.insertMany(quarterCandles),

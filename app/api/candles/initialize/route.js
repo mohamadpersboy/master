@@ -28,6 +28,18 @@ export async function GET(request) {
       status: result.success ? 200 : 502,
     });
   } catch (error) {
+    // Two overlapping runs try to store the same candles; the database keeps one.
+    if (error?.code === 11000) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Another initialization was running at the same time. Wait for it to finish, then run this again.",
+        },
+        { status: 409 }
+      );
+    }
+
     console.error("Initialize candles error:", error);
 
     return NextResponse.json(

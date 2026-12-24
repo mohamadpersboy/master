@@ -21,10 +21,12 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 - When the supplied five-second array is empty, or cannot settle the order, assume Min/Max is broken before Break. When both events occur in one five-second candle, assume Break occurred first.
 - In five-second candles, touching the Base or Min/Max price exactly counts as breaking it (kept for now by decision, 2026-12-23). On M1 candles, Break still requires price to go beyond Base.
 - Secondary breakMin/breakMax uses exactly the same event-order rules as Primary. A completed Secondary CHOCH is returned before resetting its state; otherwise its completed structure is transferred to Primary.
-- Special CHOCH checks the latest persisted MinuteChoch and returns an object to the API route; it does not write directly to MinuteChoch.
+- Special CHOCH is checked on every candle until Break is found, also after Base is set. It compares with the latest CHOCH, including one found earlier in the same run, and returns an object to the API route; it does not write directly to MinuteChoch.
 
 ## Latest change
 
+- Restored the Special CHOCH check while waiting for Break (present in trader-1.0.0, lost in the rewrite) and made it see CHOCHs found earlier in the same run.
+- Candle times are unique in MongoDB, so two overlapping initializations cannot store candles twice.
 - Five-second candles are now kept in MongoDB instead of server memory, so CHOCH detection sees them even when another server instance handles the request.
 - Fixed five-second candle timing: they came from the minute still in progress but were applied to the latest closed minute, which missed real CHOCHs and created false ones.
 - Added automated tests for the break-order rules (`npm test`).
@@ -45,4 +47,4 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 
 - GitHub files were fetched again after the writes; the service file and progress record are present on `setup/nextjs-javascript-stack`.
 - No GitHub Actions push runs or commit status checks were returned for the implementation commit.
-- Break-order tests, ESLint and `next build` pass. The tests use made-up candles; nothing has been checked against live Faraz data yet.
+- Break-order tests, ESLint and `next build` pass. The tests use made-up candles. On 2026-12-24 live Faraz candles were loaded on the deployed app and detection was run on them locally: 28 CHOCHs in 24 hours, 9 of them Special, with the same result in one run or minute by minute. Faraz returned 8 to 10 five-second candles per minute, so 12 is the maximum, not a fixed count.

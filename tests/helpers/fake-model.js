@@ -50,6 +50,7 @@ export function createFakeModel() {
         model.docs.filter((doc) => matches(doc, filter)),
         (docs) => docs[0] ?? null
       ),
+    createIndexes: async () => {},
     countDocuments: async () => model.docs.length,
     create: async (data) => {
       const doc = { ...data, save: async () => doc };
