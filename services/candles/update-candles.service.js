@@ -6,6 +6,7 @@ import FifteenMinuteCandle from "@/models/fifteen-minute-candle.model";
 import fetchMinuteCandles from "@/services/candles/fetch-minute-candles";
 import fetchQuarterCandles from "@/services/candles/fetch-quarter-candles";
 import { fetchClosedMinuteFiveSecondCandles } from "@/services/candles/fetch-five-second-candles";
+import saveFiveSecondCandles from "@/services/candles/save-five-second-candles";
 import fetchMinuteCandlesAfterQuarter from "@/services/candles/fetch-minute-candles-after-quarter";
 import { setInitializedCandleSnapshot } from "@/services/candles/initialize-candles.service";
 
@@ -121,6 +122,7 @@ export async function updateCandles() {
   const fiveSecondCandles = await fetchClosedMinuteFiveSecondCandles(
     latestSavedMinute.time
   );
+  await saveFiveSecondCandles(fiveSecondCandles);
 
   const currentLatestQuarter =
     (await FifteenMinuteCandle.findOne({}).sort({ time: -1 }).lean()) ||
@@ -144,7 +146,6 @@ export async function updateCandles() {
     initializedAt: now,
     updatedAt: now,
     symbol: farazConfig.symbol,
-    fiveSecondCandles,
     elapsedMinuteCandles: elapsedMinuteSnapshot.minuteCandles,
     quarterCompositionMinuteCandles,
     latestQuarterCandle: currentLatestQuarter,

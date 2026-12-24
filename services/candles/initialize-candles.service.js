@@ -6,6 +6,7 @@ import FifteenMinuteCandle from "@/models/fifteen-minute-candle.model";
 import fetchMinuteCandles from "@/services/candles/fetch-minute-candles";
 import fetchQuarterCandles from "@/services/candles/fetch-quarter-candles";
 import { fetchClosedMinuteFiveSecondCandles } from "@/services/candles/fetch-five-second-candles";
+import saveFiveSecondCandles from "@/services/candles/save-five-second-candles";
 import fetchMinuteCandlesAfterQuarter from "@/services/candles/fetch-minute-candles-after-quarter";
 
 const ONE_MINUTE_SECONDS = 60;
@@ -19,7 +20,7 @@ function sortByTime(candles = []) {
 
 /**
  * Initialize the five candle datasets used by the trading engine:
- * 1. The 5-second candles that compose the latest closed M1 candle (memory only).
+ * 1. The 5-second candles that compose the latest closed M1 candle.
  * 2. Persisted one-minute candle history.
  * 3. Persisted completed fifteen-minute candle history.
  * 4. Completed one-minute candles after the latest completed M15 candle (memory only).
@@ -96,6 +97,7 @@ export async function initializeCandles({ countback = 1440 } = {}) {
     MinuteCandle.insertMany(minuteCandles),
     FifteenMinuteCandle.insertMany(quarterCandles),
   ]);
+  await saveFiveSecondCandles(fiveSecondCandles);
 
   let config = await Config.findOne();
 
@@ -132,7 +134,6 @@ export async function initializeCandles({ countback = 1440 } = {}) {
   const snapshot = {
     initializedAt: now,
     symbol: farazConfig.symbol,
-    fiveSecondCandles,
     elapsedMinuteCandles: elapsedMinuteSnapshot.minuteCandles,
     quarterCompositionMinuteCandles,
     latestQuarterCandle,

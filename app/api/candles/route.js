@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import connectDB from "@/lib/mongodb";
+import FiveSecondCandle from "@/models/five-second-candle.model";
 import MinuteCandle from "@/models/minute-candle.model";
 import FifteenMinuteCandle from "@/models/fifteen-minute-candle.model";
 import {
@@ -14,23 +15,26 @@ export const runtime = "nodejs";
 
 /**
  * Return all persisted and process-local candle datasets in one response.
- * MongoDB is the source of truth for M1/M15 history. Temporary datasets are
+ * MongoDB is the source of truth for M1/M15 history and for the five-second
+ * candles of the latest closed minute. The other temporary datasets are
  * returned from the in-memory snapshot created by initialize/update.
  */
 export async function GET() {
   try {
     await connectDB();
 
-    const [minuteCandles, fifteenMinuteCandles] = await Promise.all([
-      MinuteCandle.find({}).sort({ time: 1 }).lean(),
-      FifteenMinuteCandle.find({}).sort({ time: 1 }).lean(),
-    ]);
+    const [minuteCandles, fifteenMinuteCandles, fiveSecondCandles] =
+      await Promise.all([
+        MinuteCandle.find({}).sort({ time: 1 }).lean(),
+        FifteenMinuteCandle.find({}).sort({ time: 1 }).lean(),
+        FiveSecondCandle.find({}).sort({ time: 1 }).lean(),
+      ]);
 
     const snapshot = getInitializedCandleSnapshot();
     const cachedElapsedMinutes = getCachedMinuteCandlesAfterQuarter();
 
     const temporaryCandles = {
-      fiveSecond: snapshot?.fiveSecondCandles ?? [],
+      fiveSecond: fiveSecondCandles,
       minuteAfterLatestFifteenMinute:
         snapshot?.elapsedMinuteCandles ??
         cachedElapsedMinutes?.minuteCandles ??
@@ -58,7 +62,9 @@ export async function GET() {
         },
       },
       temporary: {
-        available: Boolean(snapshot || cachedElapsedMinutes),
+        available: Boolean(
+          snapshot || cachedElapsedMinutes || fiveSecondCandles.length > 0
+        ),
         fiveSecond: {
           count: temporaryCandles.fiveSecond.length,
           candles: temporaryCandles.fiveSecond,
