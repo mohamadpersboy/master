@@ -37,7 +37,6 @@ const candleSchema = new Schema(
         time: {
             type: Number,
             required: true,
-            index: true,
         },
 
         formattedTime: {
@@ -49,6 +48,10 @@ const candleSchema = new Schema(
         timestamps: true,
     }
 );
+
+// One candle per opening time, so overlapping runs cannot store duplicates. The
+// explicit name avoids a clash with the older non-unique "time_1" index.
+candleSchema.index({ time: 1 }, { unique: true, name: "time_unique" });
 
 candleSchema.plugin(mongoosePaginate);
 

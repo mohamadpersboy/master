@@ -28,10 +28,14 @@ export async function detectChoChs(fromIndex = 0) {
         .lean()
     : [];
 
+  // Special CHOCH compares with the latest CHOCH. Those found in this run are
+  // persisted only after it ends, so the latest one is tracked here.
+  let lastChoch = await MinuteChoch.findOne().sort({ index: -1 }).lean();
+
   const chochs = [];
   const detectedKeys = new Set();
 
-  for (const candle of candles) {
+  for (const [position, candle] of candles.entries()) {
     const fiveSecondCandles =
       candle.index === lastCandle.index ? latestFiveSecondCandles : [];
 
@@ -39,12 +43,16 @@ export async function detectChoChs(fromIndex = 0) {
       candle,
       primary,
       secondary,
-      fiveSecondCandles
+      fiveSecondCandles,
+      lastChoch,
+      candles[position - 1]
     );
 
     if (!choch) {
       continue;
     }
+
+    lastChoch = choch;
 
     const key = `${choch.index}:${choch.type}`;
 
@@ -109,7 +117,9 @@ export async function chochDetector(
   candle,
   primary,
   secondary,
-  fiveSecondCandles = []
+  fiveSecondCandles = [],
+  lastChoch = null,
+  knownPreviousCandle = null
 ) {
   if (!primary || !secondary) {
     throw new Error("Primary or Secondary CHOCH data not found.");
@@ -119,9 +129,10 @@ export async function chochDetector(
     return null;
   }
 
-  const previousCandle = await MinuteCandle.findOne({
-    index: candle.index - 1,
-  }).lean();
+  // Within a run the previous candle is already loaded; only the first needs a read.
+  const previousCandle =
+    knownPreviousCandle ??
+    (await MinuteCandle.findOne({ index: candle.index - 1 }).lean());
 
   //===================================================================//
   //                  BEARISH -> WAITING BASE                          //
@@ -132,8 +143,19 @@ export async function chochDetector(
       primary.base = previousCandle;
       await primary.save();
     }
+  }
 
-    const specialChoch = await createBearishSpecialChoch(candle, primary);
+  // Special CHOCH stays possible until Break is found.
+  if (
+    primary.type === "bearish" &&
+    primary.break === null &&
+    !(primary.base !== null && candle.high > primary.base.high)
+  ) {
+    const specialChoch = await createBearishSpecialChoch(
+      candle,
+      primary,
+      lastChoch
+    );
 
     if (specialChoch) {
       return specialChoch;
@@ -315,8 +337,19 @@ export async function chochDetector(
       primary.base = previousCandle;
       await primary.save();
     }
+  }
 
-    const specialChoch = await createBullishSpecialChoch(candle, primary);
+  // Special CHOCH stays possible until Break is found.
+  if (
+    primary.type === "bullish" &&
+    primary.break === null &&
+    !(primary.base !== null && candle.low < primary.base.low)
+  ) {
+    const specialChoch = await createBullishSpecialChoch(
+      candle,
+      primary,
+      lastChoch
+    );
 
     if (specialChoch) {
       return specialChoch;
@@ -574,9 +607,7 @@ async function findMaxCandle(fromIndex, toIndex) {
 //                     CREATE BEARISH / BULLISH SPECIAL CHOCH           //
 //=======================================================================//
 
-async function createBearishSpecialChoch(candle, primary) {
-  const lastChoch = await MinuteChoch.findOne().sort({ index: -1 }).lean();
-
+async function createBearishSpecialChoch(candle, primary, lastChoch) {
   if (!lastChoch?.min || !lastChoch?.bullishCh) {
     return null;
   }
@@ -606,9 +637,7 @@ async function createBearishSpecialChoch(candle, primary) {
   return choch;
 }
 
-async function createBullishSpecialChoch(candle, primary) {
-  const lastChoch = await MinuteChoch.findOne().sort({ index: -1 }).lean();
-
+async function createBullishSpecialChoch(candle, primary, lastChoch) {
   if (!lastChoch?.max || !lastChoch?.bearishCh) {
     return null;
   }
