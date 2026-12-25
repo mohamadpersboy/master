@@ -2,10 +2,15 @@
 
 import { useMemo, useState } from "react";
 
+import BosTable from "@/components/bos-table";
 import CandleChart from "@/components/candle-chart";
 import ChochSidebar from "@/components/choch-sidebar";
 import useChartData from "@/hooks/use-chart-data";
-import { KEY_CANDLE_ROLES, collectKeyCandles } from "@/utils/key-candles";
+import {
+  BOS_CANDLE_ROLES,
+  KEY_CANDLE_ROLES,
+  collectKeyCandles,
+} from "@/utils/key-candles";
 import { TIMEFRAME_SECONDS } from "@/utils/timeframes";
 
 // Older candles loaded beyond a selected CHOCH, so it is not at the very edge.
@@ -64,7 +69,7 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
   const [selectedId, setSelectedId] = useState(null);
   const [focus, setFocus] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [list, setList] = useState("choch");
+  const [tableOpen, setTableOpen] = useState(false);
   const [hiddenLayers, setHiddenLayers] = useState([]);
   // BOSs exist on M1 only.
   const layers = timeframe === "minute" ? LAYERS : LAYERS.slice(0, 1);
@@ -85,6 +90,13 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
     (structure) => structure.id === selectedId
   );
   const selectedBos = bos.find(({ id }) => id === selectedId);
+  const bosCandles = useMemo(
+    () =>
+      selectedBos
+        ? collectKeyCandles([selectedBos], BOS_CANDLE_ROLES)
+        : NO_KEY_CANDLES,
+    [selectedBos]
+  );
   // A selection shows its own layer alone, also when that layer is hidden.
   const isShown = (layer) =>
     selected
@@ -117,17 +129,21 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
     setFocus({ from, to: Math.max(...times) });
   }
 
+  function selectBos(one) {
+    // On a phone the table covers most of the chart.
+    if (one.id !== selectedId && !matchMedia("(min-width: 1024px)").matches) {
+      setTableOpen(false);
+    }
+    return selectStructure(one);
+  }
+
   const busy = status !== "ready";
   const { title } = TIMEFRAMES.find(({ name }) => name === timeframe);
 
   return (
     <div className="flex h-dvh overflow-hidden bg-slate-50">
       <ChochSidebar
-        title={`${list === "bos" ? "BOS" : "CHOCH"}های ${title}`}
-        lists={layers}
-        list={list}
-        onListChange={setList}
-        bos={bos}
+        title={`CHOCHهای ${title}`}
         chochs={chochs}
         early={early}
         temporary={temporary}
@@ -144,7 +160,7 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
             onClick={() => setSidebarOpen(true)}
             className="h-10 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 lg:hidden"
           >
-            فهرست
+            CHOCHها
           </button>
           <h1 className="truncate text-sm font-bold text-slate-900 sm:text-base">
             چارت {title}
@@ -249,8 +265,8 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
           <div className="relative flex min-h-0 flex-1 flex-col">
             <CandleChart
               candles={shownCandles}
-              keyCandles={isShown("choch") ? keyCandles : NO_KEY_CANDLES}
-              selectedId={selectedBos ? null : (selected?.id ?? null)}
+              keyCandles={isShown("choch") ? keyCandles : bosCandles}
+              selectedId={selected?.id ?? null}
               bos={isShown("bos") ? bos : NO_BOS}
               levels={isShown("bos") ? levels : NO_BOS}
               selectedBosId={selectedBos?.id ?? null}
@@ -266,6 +282,16 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
             )}
           </div>
         </main>
+
+        {layers.length > 1 && (
+          <BosTable
+            bos={bos}
+            selectedId={selectedBos?.id ?? null}
+            onSelect={selectBos}
+            open={tableOpen}
+            onToggle={() => setTableOpen((current) => !current)}
+          />
+        )}
       </div>
     </div>
   );

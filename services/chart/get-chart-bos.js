@@ -1,18 +1,19 @@
 import Bos from "@/models/bos.model";
 import BosState from "@/models/bos-state.model";
 
-const pointOf = ({ index, time }) => ({ index, time });
+const PRICES = { bearish: "low", bullish: "high" };
+
+const pointOf = (candle, price) => ({
+  index: candle.index,
+  time: candle.time,
+  price: candle[price],
+});
 
 /** The candle a level's price comes from: the last wick that moved it, if any. */
 function toLevel(type, { open, update, standard }) {
-  const candle = update ?? open;
+  const from = pointOf(update ?? open, PRICES[type]);
 
-  return {
-    type,
-    standard,
-    price: type === "bearish" ? candle.low : candle.high,
-    from: pointOf(candle),
-  };
+  return { type, standard, price: from.price, from };
 }
 
 /** Every BOS, newest first, and the levels whose break would be the next one. */
@@ -29,7 +30,14 @@ export default async function getChartBos() {
       index: bos.index,
       return: bos.return,
       isMatched: bos.isMatched,
-      candles: { open: pointOf(bos.open), close: pointOf(bos.close) },
+      percents50: bos.percents50 ?? null,
+      candles: {
+        open: pointOf(bos.open, PRICES[bos.type]),
+        ...(bos.update && { update: pointOf(bos.update, PRICES[bos.type]) }),
+        close: pointOf(bos.close, "close"),
+        min: pointOf(bos.min, "low"),
+        max: pointOf(bos.max, "high"),
+      },
     })),
     levels: ["bearish", "bullish"]
       .filter((type) => state?.[type])
