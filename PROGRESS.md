@@ -31,6 +31,7 @@ CHOCH detection on M1 and M15 candles in the JavaScript Next.js project. The M15
 
 ## Latest change
 
+- The update button detects CHOCHs on the stored candles even when Faraz refuses to send new ones; the Faraz error is still shown. Faraz errors no longer put the session cookies in the server logs.
 - Added M15 CHOCH detection, its API (`/api/chochs/quarter`) and the M1/M15 switch on the chart.
 - The candle of the last CHOCH can no longer become the next primary Base, and the primary Break can no longer become the secondary Base.
 - Added the chart dashboard on the home page.

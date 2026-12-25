@@ -117,13 +117,18 @@ export default function useChartData(timeframe) {
     [showCandles, timeframe]
   );
 
-  /** Fetch new candles from Faraz, detect the CHOCHs of every timeframe, then show. */
+  /**
+   * Fetch new candles from Faraz, detect the CHOCHs of every timeframe, then
+   * show both. Without Faraz, the stored candles are still checked.
+   */
   const update = useCallback(async () => {
     setStatus("updating");
     setError(null);
 
     try {
-      await axios.post("/api/candles/update");
+      await axios
+        .post("/api/candles/update")
+        .catch((failure) => setError(readError(failure)));
       await axios.post("/api/chochs/minute/update");
       await axios.post("/api/chochs/quarter/update");
 
