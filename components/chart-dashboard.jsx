@@ -16,6 +16,13 @@ const TIMEFRAMES = [
   { name: "quarter", label: "۱۵ دقیقه", title: "پانزده‌دقیقه‌ای" },
 ];
 
+const LAYERS = [
+  { name: "choch", label: "CHOCH" },
+  { name: "bos", label: "BOS" },
+];
+const NO_KEY_CANDLES = new Map();
+const NO_BOS = [];
+
 const LEGEND = [
   ["Base", "base"],
   ["Break", "break"],
@@ -47,6 +54,8 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
     early,
     temporary,
     minutes,
+    bos,
+    levels,
     status,
     error,
     loadOlder,
@@ -55,6 +64,10 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
   const [selectedId, setSelectedId] = useState(null);
   const [focus, setFocus] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [list, setList] = useState("choch");
+  const [hiddenLayers, setHiddenLayers] = useState([]);
+  // BOSs exist on M1 only.
+  const layers = timeframe === "minute" ? LAYERS : LAYERS.slice(0, 1);
 
   const keyCandles = useMemo(
     () => collectKeyCandles([...chochs, ...early, ...temporary]),
@@ -68,9 +81,24 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
     ],
     [candles, minutes]
   );
-  const selected = [...temporary, ...early, ...chochs].find(
+  const selected = [...temporary, ...early, ...chochs, ...bos].find(
     (structure) => structure.id === selectedId
   );
+  const selectedBos = bos.find(({ id }) => id === selectedId);
+  // A selection shows its own layer alone, also when that layer is hidden.
+  const isShown = (layer) =>
+    selected
+      ? layer === (selectedBos ? "bos" : "choch")
+      : !hiddenLayers.includes(layer);
+
+  function toggleLayer(name) {
+    setSelectedId(null);
+    setHiddenLayers((current) =>
+      current.includes(name)
+        ? current.filter((hidden) => hidden !== name)
+        : [...current, name]
+    );
+  }
 
   async function selectStructure(structure) {
     setSidebarOpen(false);
@@ -95,7 +123,11 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
   return (
     <div className="flex h-dvh overflow-hidden bg-slate-50">
       <ChochSidebar
-        title={`CHOCHهای ${title}`}
+        title={`${list === "bos" ? "BOS" : "CHOCH"}های ${title}`}
+        lists={layers}
+        list={list}
+        onListChange={setList}
+        bos={bos}
         chochs={chochs}
         early={early}
         temporary={temporary}
@@ -112,7 +144,7 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
             onClick={() => setSidebarOpen(true)}
             className="h-10 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 lg:hidden"
           >
-            CHOCHها
+            فهرست
           </button>
           <h1 className="truncate text-sm font-bold text-slate-900 sm:text-base">
             چارت {title}
@@ -131,7 +163,7 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
               disabled={busy}
               className="h-10 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
             >
-              {status === "updating" ? "در حال تشخیص…" : "تشخیص CHOCH"}
+              {status === "updating" ? "در حال تشخیص…" : "تشخیص"}
             </button>
           </div>
         </header>
@@ -169,6 +201,25 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
                 </button>
               ))}
             </div>
+            {layers.length > 1 && (
+              <div role="group" aria-label="نمایش روی چارت" className="flex gap-1">
+                {layers.map(({ name, label }) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={!hiddenLayers.includes(name)}
+                    onClick={() => toggleLayer(name)}
+                    className={`h-9 rounded-md border px-3 font-semibold ${
+                      hiddenLayers.includes(name)
+                        ? "border-slate-200 text-slate-400 line-through"
+                        : "border-slate-900 text-slate-900"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             {LEGEND.map(({ label, color }) => (
               <span key={label} className="flex items-center gap-1.5">
                 <span
@@ -198,8 +249,11 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
           <div className="relative flex min-h-0 flex-1 flex-col">
             <CandleChart
               candles={shownCandles}
-              keyCandles={keyCandles}
-              selectedId={selected?.id ?? null}
+              keyCandles={isShown("choch") ? keyCandles : NO_KEY_CANDLES}
+              selectedId={selectedBos ? null : (selected?.id ?? null)}
+              bos={isShown("bos") ? bos : NO_BOS}
+              levels={isShown("bos") ? levels : NO_BOS}
+              selectedBosId={selectedBos?.id ?? null}
               focus={focus}
               onNeedOlder={loadOlder}
             />

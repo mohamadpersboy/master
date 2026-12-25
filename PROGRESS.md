@@ -2,7 +2,7 @@
 
 ## Current stage
 
-CHOCH detection on M1 and M15 candles in the JavaScript Next.js project. The M15 results are waiting for a review on the chart with real candles.
+CHOCH detection on M1 and M15 candles, reviewed on the chart with the stored candles, and BOS detection on M1 candles, waiting for that review.
 
 ## Confirmed decisions
 
@@ -29,11 +29,20 @@ CHOCH detection on M1 and M15 candles in the JavaScript Next.js project. The M15
 - M15 is continued over the closed M1 candles after its last closed candle (decision, 2026-12-25): at 10:22, the minutes 10:15 to 10:21. They follow the M1 rules but start from a copy of the M15 Primary/Secondary and the last M15 CHOCH, and may form anything, including a new Base. Nothing is saved; when the next M15 candle closes, the M15 detection decides. Until then such a CHOCH is "early". A Base in the minutes is a turn between two minutes: the last M15 candle is not compared with the first minute. There is no continuation before the first M15 CHOCH, or while the detection is behind the stored candles.
 - Special CHOCH is checked on every candle until Break is found, also after Base is set. It compares with the latest CHOCH, including one found earlier in the same run, and returns an object; it does not write to the database.
 
+- BOS (`services/bos`, M1 only; rules confirmed 2026-12-25). Written for bearish; bullish is the mirror image:
+  - There is a low level and a high level. The first two CHOCHs give the first ones, and only once they are complete.
+  - A close below the low level is a BOS. A wick alone moves the level to that wick (`update`).
+  - After a BOS, the highest candle between the level and the break becomes the high level.
+  - A new low level appears when price comes back 50% of the move, or earlier from the Min of a bullish CHOCH.
+  - `standard`: the level was made by the 50%, or price reached the 50% later. `return`: the BOS before it had the other direction; such a BOS is also standard when that one was standard or a return.
+  - `isMatched`: same direction as the last confirmed M15 CHOCH whose candle had closed when the BOS closed. Early CHOCHs do not count.
+  - The levels and the last checked candle are saved together in `bos_states`. Deleting the CHOCHs of either timeframe deletes the BOSs too. Raise `BOS_RULES_VERSION` when a rule changes.
 - The home page is a chart for checking CHOCHs by eye, with a switch between M1 and M15. Candles keep a green/red outline; key candles are filled with the colour of their most important role (CH, Break, Min/Max, Base) and labelled with all of them. Temporary structures are paler and in parentheses; only the current ones exist in the database.
 - The chart reads candles in pages (`/api/chart/candles`) and all CHOCHs at once (`/api/chart/chochs`), and shows times in Tehran time. Its button runs the CHOCH update of both timeframes, and also the candle update when that is switched on, until the scheduled runner exists.
 
 ## Latest change
 
+- Added M1 BOS detection, its API (`/api/bos/update`) and its lines on the M1 chart. Compared with trader-1.0.0: levels no longer come from future CHOCHs, are kept between runs, `standard` can be false, and `isMatched` is really compared.
 - Added early M15 CHOCHs from the minutes after the last closed M15 candle (`detect-early-quarter-chochs.js`), computed whenever the M15 chart is read and shown after the M15 candles.
 - Detection now starts in both directions; before, it always started bearish and found no M15 CHOCH in a falling market.
 - The chart's button only detects CHOCHs on the stored candles for now; no new candles are fetched until those are reviewed (decision, 2026-12-25; `FETCH_NEW_CANDLES` in `use-chart-data.js`). Once fetching is on again, a refusal by Faraz is shown but does not stop the detection. Faraz errors no longer put the session cookies in the server logs.

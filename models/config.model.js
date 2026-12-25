@@ -26,10 +26,6 @@ const configSchema = new Schema(
       type: Number,
       default: 0,
     },
-    lastBosCheckIndex: {
-      type: Number,
-      default: 0,
-    },
   },
   {
     timestamps: true,
