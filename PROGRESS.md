@@ -24,8 +24,12 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 - Wherever stored M1 candles are deleted or replaced (initialize, clear), all CHOCHs and the detection state are deleted too, and detection starts again from the first candle; initialize does this itself. Update only adds newly closed candles, so it keeps existing CHOCHs.
 - Special CHOCH is checked on every candle until Break is found, also after Base is set. It compares with the latest CHOCH, including one found earlier in the same run, and returns an object to the API route; it does not write directly to MinuteChoch.
 
+- The home page is a chart for checking M1 CHOCHs by eye. Candles keep a green/red outline; key candles are filled with the colour of their most important role (CH, Break, Min/Max, Base) and labelled with all of them. Temporary structures are paler and in parentheses; only the current ones exist in the database.
+- The chart reads candles in pages (`/api/chart/candles`) and all CHOCHs at once (`/api/chart/chochs`), and shows times in Tehran time. Its update button runs the two existing update routes, until the scheduled runner exists.
+
 ## Latest change
 
+- Added the chart dashboard on the home page.
 - Initialize and clear now also delete CHOCHs, and initialize detects them again from the first candle.
 - Restored the Special CHOCH check while waiting for Break (present in trader-1.0.0, lost in the rewrite) and made it see CHOCHs found earlier in the same run.
 - Candle times are unique in MongoDB, so two overlapping initializations cannot store candles twice.

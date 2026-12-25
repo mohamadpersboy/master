@@ -1,0 +1,136 @@
+"use client";
+
+import axios from "axios";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+const PAGE_SIZE = 1000;
+const MAX_PAGE_SIZE = 5000;
+
+function readError(error) {
+  return error.response?.data?.message || error.message;
+}
+
+async function fetchCandles(params) {
+  const { data } = await axios.get("/api/chart/candles", { params });
+  return data;
+}
+
+async function fetchStructures() {
+  const { data } = await axios.get("/api/chart/chochs");
+  return { chochs: data.chochs, temporary: data.temporary };
+}
+
+/**
+ * Candles and CHOCHs shown on the chart. Candles are loaded in pages from the
+ * newest backwards, so opening the chart does not wait for the whole history.
+ */
+export default function useChartData() {
+  const [data, setData] = useState({
+    candles: [],
+    chochs: [],
+    temporary: [],
+  });
+  const [status, setStatus] = useState("loading");
+  const [error, setError] = useState(null);
+
+  // The loaders read these between renders, while several pages are fetched.
+  const candlesRef = useRef([]);
+  const hasMoreRef = useRef(false);
+  const loadingOlderRef = useRef(null);
+
+  const showCandles = useCallback((candles) => {
+    candlesRef.current = candles;
+    setData((current) => ({ ...current, candles }));
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    Promise.all([fetchCandles({ limit: PAGE_SIZE }), fetchStructures()])
+      .then(([page, structures]) => {
+        if (!active) return;
+        hasMoreRef.current = page.hasMore;
+        candlesRef.current = page.candles;
+        setData({ candles: page.candles, ...structures });
+        setStatus("ready");
+      })
+      .catch((failure) => {
+        if (!active) return;
+        setError(readError(failure));
+        setStatus("ready");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  /** Load older candles: one page, or as many as it takes to reach a time. */
+  const loadOlder = useCallback(
+    async (untilTime = null) => {
+      // A page already on its way must land first, or it would load twice.
+      while (loadingOlderRef.current) {
+        await loadingOlderRef.current;
+        if (untilTime === null) return;
+      }
+
+      const oldest = () => candlesRef.current[0]?.time;
+      const load = async () => {
+        do {
+          const before = oldest();
+          if (!hasMoreRef.current || before === undefined) return;
+          if (untilTime !== null && before <= untilTime) return;
+
+          const missing =
+            untilTime === null ? 0 : Math.ceil((before - untilTime) / 60);
+          const page = await fetchCandles({
+            before,
+            limit: Math.min(Math.max(missing, PAGE_SIZE), MAX_PAGE_SIZE),
+          });
+
+          hasMoreRef.current = page.hasMore;
+          showCandles([...page.candles, ...candlesRef.current]);
+        } while (untilTime !== null);
+      };
+
+      loadingOlderRef.current = load()
+        .then(() => setError(null))
+        .catch((failure) => setError(readError(failure)))
+        .finally(() => {
+          loadingOlderRef.current = null;
+        });
+      await loadingOlderRef.current;
+    },
+    [showCandles]
+  );
+
+  /** Fetch new candles from Faraz, detect their CHOCHs, then show both. */
+  const update = useCallback(async () => {
+    setStatus("updating");
+    setError(null);
+
+    try {
+      await axios.post("/api/candles/update");
+      await axios.post("/api/chochs/minute/update");
+
+      let hasNewer = true;
+      while (hasNewer) {
+        const page = await fetchCandles({
+          after: candlesRef.current.at(-1)?.time,
+          limit: MAX_PAGE_SIZE,
+        });
+        showCandles([...candlesRef.current, ...page.candles]);
+        hasNewer = page.hasMore;
+      }
+
+      const structures = await fetchStructures();
+      setData((current) => ({ ...current, ...structures }));
+    } catch (failure) {
+      setError(readError(failure));
+    } finally {
+      setStatus("ready");
+    }
+  }, [showCandles]);
+
+  return { ...data, status, error, loadOlder, update };
+}

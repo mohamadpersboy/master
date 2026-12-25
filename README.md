@@ -9,6 +9,7 @@ A JavaScript-first Next.js application scaffold.
 - Tailwind CSS 4.3.5
 - Axios 1.22.0
 - Mongoose 9.13.4
+- Lightweight Charts 5.4.0 (its licence requires the TradingView logo on the chart to stay)
 
 ## Getting started
 
@@ -30,6 +31,8 @@ A JavaScript-first Next.js application scaffold.
 ## Project structure
 
 - `app/` — Next.js App Router pages and global styles
+- `components/` — the chart dashboard
+- `hooks/` — client-side data loading
 - `models/` — Mongoose models
 - `services/` — application services
 - `lib/` — shared libraries and infrastructure (MongoDB connection)
