@@ -134,11 +134,19 @@ export async function chochDetector(
     knownPreviousCandle ??
     (await MinuteCandle.findOne({ index: candle.index - 1 }).lean());
 
+  // The candle that completed the last CHOCH cannot also be the next Base.
+  const canPreviousBeBase =
+    !lastChoch || previousCandle?.index > lastChoch.index;
+
   //===================================================================//
   //                  BEARISH -> WAITING BASE                          //
   //===================================================================//
 
-  if (primary.type === "bearish" && primary.base === null) {
+  if (
+    primary.type === "bearish" &&
+    primary.base === null &&
+    canPreviousBeBase
+  ) {
     if (previousCandle?.high > candle.high) {
       primary.base = previousCandle;
       await primary.save();
@@ -232,7 +240,11 @@ export async function chochDetector(
     primary.min !== null &&
     primary.bearishCh === null
   ) {
-    if (secondary.base === null && primary.break.index < candle.index) {
+    // The primary Break cannot also be the secondary Base.
+    if (
+      secondary.base === null &&
+      primary.break.index < previousCandle?.index
+    ) {
       if (previousCandle?.high > candle.high) {
         secondary.base = previousCandle;
         secondary.type = "bearish";
@@ -332,7 +344,11 @@ export async function chochDetector(
   //                   BULLISH -> WAITING BASE                         //
   //===================================================================//
 
-  if (primary.type === "bullish" && primary.base === null) {
+  if (
+    primary.type === "bullish" &&
+    primary.base === null &&
+    canPreviousBeBase
+  ) {
     if (previousCandle?.low < candle.low) {
       primary.base = previousCandle;
       await primary.save();
@@ -426,7 +442,11 @@ export async function chochDetector(
     primary.max !== null &&
     primary.bullishCh === null
   ) {
-    if (secondary.base === null && primary.break.index < candle.index) {
+    // The primary Break cannot also be the secondary Base.
+    if (
+      secondary.base === null &&
+      primary.break.index < previousCandle?.index
+    ) {
       if (previousCandle?.low < candle.low) {
         secondary.base = previousCandle;
         secondary.type = "bullish";

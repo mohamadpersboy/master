@@ -13,6 +13,7 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 - `chochDetector` returns detected CHOCH objects; it does not persist final CHOCH records. The API route persists returned records.
 - Primary, Secondary, and Special CHOCH detection use the approved rules from the project conversation.
 - Bearish and Bullish flows are mirrored: Base/Break/Min/Max and CH event detection use High/Low inversions. Base pivots are strict: previous High > current High for Bearish; previous Low < current Low for Bullish.
+- The candle that completes a CHOCH is never the next Base: the search starts from the candle after it (decision, 2026-12-25). In the same way, Secondary is followed only once Primary has Base, Break and Min/Max, and its Base must come after the Primary Break. One candle has one role, except Break, which can also be Min/Max or the CH.
 - Min/Max selection uses the strict index range: `base.index < candle.index < break.index`.
 - Bearish `breakMin` is checked when `break.low < min.low`; Bullish `breakMax` is checked when `break.high > max.high`.
 - The 12 five-second candles belong to the latest closed M1 candle and are passed only for it; earlier M1 candles receive an empty array, because Faraz does not return old five-second candles.
@@ -29,6 +30,7 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 
 ## Latest change
 
+- The candle of the last CHOCH can no longer become the next primary Base, and the primary Break can no longer become the secondary Base.
 - Added the chart dashboard on the home page.
 - Initialize and clear now also delete CHOCHs, and initialize detects them again from the first candle.
 - Restored the Special CHOCH check while waiting for Break (present in trader-1.0.0, lost in the rewrite) and made it see CHOCHs found earlier in the same run.
