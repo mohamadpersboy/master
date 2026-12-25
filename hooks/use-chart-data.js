@@ -7,6 +7,9 @@ import { TIMEFRAME_SECONDS } from "@/utils/timeframes";
 
 const PAGE_SIZE = 1000;
 const MAX_PAGE_SIZE = 5000;
+// Off while the CHOCHs of the stored candles are being reviewed (decision,
+// 2026-12-25): updating then only runs the detection.
+const FETCH_NEW_CANDLES = false;
 
 function readError(error) {
   return error.response?.data?.message || error.message;
@@ -117,13 +120,20 @@ export default function useChartData(timeframe) {
     [showCandles, timeframe]
   );
 
-  /** Fetch new candles from Faraz, detect the CHOCHs of every timeframe, then show. */
+  /**
+   * Fetch new candles from Faraz, detect the CHOCHs of every timeframe, then
+   * show both. Without Faraz, the stored candles are still checked.
+   */
   const update = useCallback(async () => {
     setStatus("updating");
     setError(null);
 
     try {
-      await axios.post("/api/candles/update");
+      if (FETCH_NEW_CANDLES) {
+        await axios
+          .post("/api/candles/update")
+          .catch((failure) => setError(readError(failure)));
+      }
       await axios.post("/api/chochs/minute/update");
       await axios.post("/api/chochs/quarter/update");
 

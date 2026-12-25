@@ -57,10 +57,18 @@ export default async function fetchCandles({
     json: "true",
   });
 
-  const response = await axios.get(`${farazConfig.url}?${params.toString()}`, {
-    headers: farazConfig.headers,
-    withCredentials: true,
-  });
+  const response = await axios
+    .get(`${farazConfig.url}?${params.toString()}`, {
+      headers: farazConfig.headers,
+      withCredentials: true,
+    })
+    .catch((error) => {
+      // Not rethrown as is: an Axios error holds the session cookies, which
+      // would end up in the server logs.
+      throw new Error(
+        `Faraz: ${error.response?.data?.message || error.message}`
+      );
+    });
 
   const candles = transformCandles(response.data?.result, lastIndex);
   const orderedCandles = [...candles].sort((a, b) => a.time - b.time);
