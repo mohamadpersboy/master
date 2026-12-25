@@ -30,6 +30,9 @@ const POPUP_WIDTH = 208;
 const toChartTime = (time) => time + TEHRAN_OFFSET_SECONDS;
 const fromChartTime = (time) => time - TEHRAN_OFFSET_SECONDS;
 
+const describeIndex = ({ index, minute }) =>
+  minute ? `${index} (M1)` : index;
+
 const isRising = (candle) => candle.close >= candle.open;
 
 export default function CandleChart({
@@ -230,7 +233,7 @@ function CandleSummary({ candle }) {
       data-testid="summary"
       className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-slate-100 px-3 py-1.5 text-xs tabular-nums"
     >
-      <SummaryItem name="Index" value={candle.index} />
+      <SummaryItem name="Index" value={describeIndex(candle)} />
       <SummaryItem name="O" value={candle.open} className={valueColor} />
       <SummaryItem name="H" value={candle.high} className={valueColor} />
       <SummaryItem name="L" value={candle.low} className={valueColor} />
@@ -258,7 +261,7 @@ function CandlePopup({ candle, roles, position }) {
     ...(y > height / 2 ? { bottom: height - y + 16 } : { top: y + 16 }),
   };
   const rows = [
-    ["Index", candle.index],
+    ["Index", describeIndex(candle)],
     ["Open", candle.open],
     ["High", candle.high],
     ["Low", candle.low],

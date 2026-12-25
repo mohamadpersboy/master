@@ -41,17 +41,34 @@ export default function ChartDashboard() {
 }
 
 function TimeframeDashboard({ timeframe, onTimeframeChange }) {
-  const { candles, chochs, temporary, status, error, loadOlder, update } =
-    useChartData(timeframe);
+  const {
+    candles,
+    chochs,
+    early,
+    temporary,
+    minutes,
+    status,
+    error,
+    loadOlder,
+    update,
+  } = useChartData(timeframe);
   const [selectedId, setSelectedId] = useState(null);
   const [focus, setFocus] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const keyCandles = useMemo(
-    () => collectKeyCandles([...chochs, ...temporary]),
-    [chochs, temporary]
+    () => collectKeyCandles([...chochs, ...early, ...temporary]),
+    [chochs, early, temporary]
   );
-  const selected = [...temporary, ...chochs].find(
+  // On M15, the minutes after the last closed candle follow it.
+  const shownCandles = useMemo(
+    () => [
+      ...candles,
+      ...minutes.filter(({ time }) => time > (candles.at(-1)?.time ?? 0)),
+    ],
+    [candles, minutes]
+  );
+  const selected = [...temporary, ...early, ...chochs].find(
     (structure) => structure.id === selectedId
   );
 
@@ -80,6 +97,7 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
       <ChochSidebar
         title={`CHOCHهای ${title}`}
         chochs={chochs}
+        early={early}
         temporary={temporary}
         selectedId={selected?.id ?? null}
         onSelect={selectStructure}
@@ -161,6 +179,11 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
               </span>
             ))}
             <span className="text-slate-500">کم‌رنگ و در پرانتز: موقت</span>
+            {minutes.length > 0 && (
+              <span className="text-slate-500">
+                {minutes.length.toLocaleString("fa-IR")} کندل آخر: یک‌دقیقه‌ای
+              </span>
+            )}
             {selected && (
               <button
                 type="button"
@@ -174,7 +197,7 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
 
           <div className="relative flex min-h-0 flex-1 flex-col">
             <CandleChart
-              candles={candles}
+              candles={shownCandles}
               keyCandles={keyCandles}
               selectedId={selected?.id ?? null}
               focus={focus}
