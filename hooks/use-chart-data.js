@@ -21,15 +21,18 @@ async function fetchCandles(params) {
 }
 
 async function fetchStructures(timeframe) {
-  const { data } = await axios.get("/api/chart/chochs", {
-    params: { timeframe },
-  });
+  const [{ data }, bosResponse] = await Promise.all([
+    axios.get("/api/chart/chochs", { params: { timeframe } }),
+    // BOSs exist on M1 only.
+    timeframe === "minute" ? axios.get("/api/chart/bos") : null,
+  ]);
   const { chochs, early, temporary, minutes } = data;
-  return { chochs, early, temporary, minutes };
+  const { bos, levels } = bosResponse?.data ?? { bos: [], levels: [] };
+  return { chochs, early, temporary, minutes, bos, levels };
 }
 
 /**
- * Candles and CHOCHs shown on the chart. Candles are loaded in pages from the
+ * Candles, CHOCHs and BOSs shown on the chart. Candles are loaded in pages from the
  * newest backwards, so opening the chart does not wait for the whole history.
  * The timeframe must stay the same while the component is mounted.
  */
@@ -40,6 +43,8 @@ export default function useChartData(timeframe) {
     early: [],
     temporary: [],
     minutes: [],
+    bos: [],
+    levels: [],
   });
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState(null);
@@ -124,8 +129,8 @@ export default function useChartData(timeframe) {
   );
 
   /**
-   * Fetch new candles from Faraz, detect the CHOCHs of every timeframe, then
-   * show both. Without Faraz, the stored candles are still checked.
+   * Fetch new candles from Faraz, detect the CHOCHs of every timeframe and the
+   * BOSs, then show them. Without Faraz, the stored candles are still checked.
    */
   const update = useCallback(async () => {
     setStatus("updating");
@@ -139,6 +144,7 @@ export default function useChartData(timeframe) {
       }
       await axios.post("/api/chochs/minute/update");
       await axios.post("/api/chochs/quarter/update");
+      await axios.post("/api/bos/update");
 
       let hasNewer = true;
       while (hasNewer) {

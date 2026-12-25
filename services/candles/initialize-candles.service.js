@@ -7,6 +7,7 @@ import fetchMinuteCandles from "@/services/candles/fetch-minute-candles";
 import fetchQuarterCandles from "@/services/candles/fetch-quarter-candles";
 import { fetchClosedMinuteFiveSecondCandles } from "@/services/candles/fetch-five-second-candles";
 import saveFiveSecondCandles from "@/services/candles/save-five-second-candles";
+import updateBos from "@/services/bos/update-bos.service";
 import { MINUTE, QUARTER } from "@/services/chochs/choch-timeframes";
 import resetChochs from "@/services/chochs/reset-chochs.service";
 import updateChochs from "@/services/chochs/update-chochs.service";
@@ -157,6 +158,7 @@ export async function initializeCandles({ countback = 1440 } = {}) {
   // Candle indexes start over, so CHOCHs are detected again from the first one.
   const minuteChochs = await updateChochs(MINUTE);
   const quarterChochs = await updateChochs(QUARTER);
+  const bos = await updateBos();
 
   return {
     success: true,
@@ -168,6 +170,7 @@ export async function initializeCandles({ countback = 1440 } = {}) {
       detected: quarterChochs.detected,
       inserted: quarterChochs.inserted,
     },
+    bos: { detected: bos.detected },
     minute: {
       previousCount: previousMinuteCount,
       deletedCount: previousMinuteCount,

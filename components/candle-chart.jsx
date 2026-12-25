@@ -14,6 +14,7 @@ import {
   useState,
 } from "react";
 
+import BosLines from "@/components/bos-lines";
 import KeyCandleLabels from "@/components/key-candle-labels";
 import { describeRoles, fade } from "@/utils/key-candles";
 import { TEHRAN_OFFSET_SECONDS, formatTehranTime } from "@/utils/tehran-time";
@@ -39,6 +40,9 @@ export default function CandleChart({
   candles,
   keyCandles,
   selectedId,
+  bos,
+  levels,
+  selectedBosId,
   focus,
   onNeedOlder,
 }) {
@@ -119,7 +123,9 @@ export default function CandleChart({
       priceLineVisible: false,
     });
     const labels = new KeyCandleLabels(fontFamily);
+    const bosLines = new BosLines(fontFamily);
 
+    series.attachPrimitive(bosLines);
     series.attachPrimitive(labels);
     chart.subscribeCrosshairMove((event) => showPopup(event));
     chart.subscribeClick((event) => showPopup(event));
@@ -127,7 +133,7 @@ export default function CandleChart({
       .timeScale()
       .subscribeVisibleLogicalRangeChange((range) => handleRangeChange(range));
 
-    chartRef.current = { chart, series, labels };
+    chartRef.current = { chart, series, labels, bosLines };
 
     return () => {
       chartRef.current = null;
@@ -180,6 +186,34 @@ export default function CandleChart({
     series.setData(data);
     labels.setLabels(nextLabels);
   }, [candles, keyCandles, selectedId]);
+
+  useEffect(() => {
+    const colorOf = ({ type }) => (type === "bullish" ? UP_COLOR : DOWN_COLOR);
+    const lines = bos
+      .filter(({ id }) => selectedBosId === null || id === selectedBosId)
+      .map((one) => ({
+        from: toChartTime(one.from.time),
+        to: toChartTime(one.candles.close.time),
+        price: one.price,
+        color: colorOf(one),
+        text: "BOS",
+        dashed: false,
+      }));
+    // The current levels run on until a candle closes beyond them.
+    const openLines =
+      selectedBosId === null
+        ? levels.map((level) => ({
+            from: toChartTime(level.from.time),
+            to: null,
+            price: level.price,
+            color: colorOf(level),
+            text: "BOS?",
+            dashed: true,
+          }))
+        : [];
+
+    chartRef.current.bosLines.setLines([...lines, ...openLines]);
+  }, [bos, levels, selectedBosId]);
 
   const showFocus = useEffectEvent(() => {
     const timeScale = chartRef.current.chart.timeScale();

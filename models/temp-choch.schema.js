@@ -1,41 +1,6 @@
 import { Schema } from "mongoose";
 
-const timeSeriesDataSchema = new Schema(
-  {
-    index: {
-      type: Number,
-      required: true,
-    },
-    open: {
-      type: Number,
-      required: true,
-    },
-    high: {
-      type: Number,
-      required: true,
-    },
-    low: {
-      type: Number,
-      required: true,
-    },
-    close: {
-      type: Number,
-      required: true,
-    },
-    time: {
-      type: Number,
-      required: true,
-      index: true,
-    },
-    formattedTime: {
-      type: String,
-      required: true,
-    },
-  },
-  {
-    _id: false,
-  }
-);
+import embeddedCandleSchema from "./embedded-candle.schema";
 
 const tempChochSchema = new Schema(
   {
@@ -51,27 +16,27 @@ const tempChochSchema = new Schema(
       index: true,
     },
     base: {
-      type: timeSeriesDataSchema,
+      type: embeddedCandleSchema,
       default: null,
     },
     break: {
-      type: timeSeriesDataSchema,
+      type: embeddedCandleSchema,
       default: null,
     },
     min: {
-      type: timeSeriesDataSchema,
+      type: embeddedCandleSchema,
       default: null,
     },
     max: {
-      type: timeSeriesDataSchema,
+      type: embeddedCandleSchema,
       default: null,
     },
     bullishCh: {
-      type: timeSeriesDataSchema,
+      type: embeddedCandleSchema,
       default: null,
     },
     bearishCh: {
-      type: timeSeriesDataSchema,
+      type: embeddedCandleSchema,
       default: null,
     },
     breakMin: {

@@ -1,42 +1,7 @@
 import { Schema } from "mongoose";
 import mongoosePaginate from "mongoose-paginate-v2";
 
-const timeSeriesDataSchema = new Schema(
-  {
-    index: {
-      type: Number,
-      required: true,
-    },
-    open: {
-      type: Number,
-      required: true,
-    },
-    high: {
-      type: Number,
-      required: true,
-    },
-    low: {
-      type: Number,
-      required: true,
-    },
-    close: {
-      type: Number,
-      required: true,
-    },
-    time: {
-      type: Number,
-      required: true,
-      index: true,
-    },
-    formattedTime: {
-      type: String,
-      required: true,
-    },
-  },
-  {
-    _id: false,
-  }
-);
+import embeddedCandleSchema from "./embedded-candle.schema";
 
 const chochSchema = new Schema(
   {
@@ -51,27 +16,27 @@ const chochSchema = new Schema(
       index: true,
     },
     base: {
-      type: timeSeriesDataSchema,
+      type: embeddedCandleSchema,
       required: false,
     },
     break: {
-      type: timeSeriesDataSchema,
+      type: embeddedCandleSchema,
       required: false,
     },
     min: {
-      type: timeSeriesDataSchema,
+      type: embeddedCandleSchema,
       required: false,
     },
     max: {
-      type: timeSeriesDataSchema,
+      type: embeddedCandleSchema,
       required: false,
     },
     bullishCh: {
-      type: timeSeriesDataSchema,
+      type: embeddedCandleSchema,
       required: false,
     },
     bearishCh: {
-      type: timeSeriesDataSchema,
+      type: embeddedCandleSchema,
       required: false,
     },
     breakMin: {
