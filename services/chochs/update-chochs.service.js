@@ -1,19 +1,24 @@
 import Config from "@/models/config.model";
-import { detectChoChs } from "@/services/chochs/choch-detector";
+import {
+  CHOCH_RULES_VERSION,
+  detectChoChs,
+} from "@/services/chochs/choch-detector";
 import resetChochs from "@/services/chochs/reset-chochs.service";
 
 /**
  * Detect and save the CHOCHs of every candle after the last checked one.
  */
 export default async function updateChochs(timeframe) {
-  const { CandleModel, ChochModel, checkpointField } = timeframe;
-  let config = await Config.findOne();
+  const { CandleModel, ChochModel, checkpointField, rulesVersionField } =
+    timeframe;
+  const config = await Config.findOne().lean();
 
-  if (!config) {
-    config = await Config.create({});
-  }
-
-  const fromIndex = config[checkpointField] ?? 0;
+  // Until the first CHOCH, the direction is still open and detection starts
+  // over. The same goes for CHOCHs detected with older rules.
+  const canContinue =
+    config?.[rulesVersionField] === CHOCH_RULES_VERSION &&
+    (await ChochModel.findOne().lean()) !== null;
+  const fromIndex = canContinue ? (config[checkpointField] ?? 0) : 0;
 
   // Leftovers of an interrupted first run must not leak into a fresh start.
   if (fromIndex === 0) {
@@ -70,14 +75,22 @@ export default async function updateChochs(timeframe) {
     .select({ index: 1 })
     .lean();
 
-  if (lastProcessedCandle) {
-    config[checkpointField] = lastProcessedCandle.index;
-    await config.save();
-  }
+  const lastCheckedIndex = lastProcessedCandle?.index ?? fromIndex;
+
+  await Config.findOneAndUpdate(
+    {},
+    {
+      $set: {
+        [checkpointField]: lastCheckedIndex,
+        [rulesVersionField]: CHOCH_RULES_VERSION,
+      },
+    },
+    { upsert: true, setDefaultsOnInsert: true }
+  );
 
   return {
     fromIndex,
-    lastCheckedIndex: config[checkpointField],
+    lastCheckedIndex,
     detected: detectedChoChs.length,
     inserted,
     data: insertedChoChs,

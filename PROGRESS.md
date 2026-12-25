@@ -24,6 +24,8 @@ CHOCH detection on M1 and M15 candles in the JavaScript Next.js project. The M15
 - In the smaller candles, touching the Base or Min/Max price exactly counts as breaking it (kept for now by decision, 2026-12-23). On the timeframe's own candles, Break still requires price to go beyond Base.
 - Secondary breakMin/breakMax uses exactly the same event-order rules as Primary. A completed Secondary CHOCH is returned before resetting its state; otherwise its completed structure is transferred to Primary.
 - Wherever stored candles are deleted or replaced (initialize, clear), all M1 and M15 CHOCHs and the detection state are deleted too, and detection starts again from the first candle; initialize does this itself. Update only adds newly closed candles, so it keeps existing CHOCHs.
+- Until the first CHOCH, a bearish and a bullish structure are followed side by side and the first one to complete a CHOCH wins; bearish wins if both do on the same candle (decision, 2026-12-25). A market falling from its first candle would otherwise never break the first Base. Until then nothing is final, so every run starts again from the first candle.
+- Raise `CHOCH_RULES_VERSION` in `choch-detector.js` whenever a rule changes: the next update then deletes the saved CHOCHs and detects them all again.
 - Special CHOCH is checked on every candle until Break is found, also after Base is set. It compares with the latest CHOCH, including one found earlier in the same run, and returns an object; it does not write to the database.
 
 - The home page is a chart for checking CHOCHs by eye, with a switch between M1 and M15. Candles keep a green/red outline; key candles are filled with the colour of their most important role (CH, Break, Min/Max, Base) and labelled with all of them. Temporary structures are paler and in parentheses; only the current ones exist in the database.
@@ -31,6 +33,7 @@ CHOCH detection on M1 and M15 candles in the JavaScript Next.js project. The M15
 
 ## Latest change
 
+- Detection now starts in both directions; before, it always started bearish and found no M15 CHOCH in a falling market.
 - The chart's button only detects CHOCHs on the stored candles for now; no new candles are fetched until those are reviewed (decision, 2026-12-25; `FETCH_NEW_CANDLES` in `use-chart-data.js`). Once fetching is on again, a refusal by Faraz is shown but does not stop the detection. Faraz errors no longer put the session cookies in the server logs.
 - Added M15 CHOCH detection, its API (`/api/chochs/quarter`) and the M1/M15 switch on the chart.
 - The candle of the last CHOCH can no longer become the next primary Base, and the primary Break can no longer become the secondary Base.

@@ -33,7 +33,8 @@ vi.mock("@/models/temp-quarter-choch.model", fakeModel);
 
 const START = 1_800_000_000;
 
-// A bearish CHOCH on the last of these candles; then two quiet ones.
+// A bullish CHOCH on the fifth candle and a Special bearish one on the seventh;
+// then two quiet ones.
 const ROWS = [
   [108, 101],
   [110, 100],
@@ -82,10 +83,10 @@ const setMinutes = (rows, firstTime = START) => {
 };
 
 const savedChochs = () =>
-  MinuteChoch.docs.map(({ index, type, bearishCh }) => [
-    index,
-    type,
-    bearishCh.time,
+  MinuteChoch.docs.map((choch) => [
+    choch.index,
+    choch.type,
+    choch[`${choch.type}Ch`].time,
   ]);
 
 beforeEach(() => {
@@ -104,14 +105,20 @@ const LEADING = [[107, 100]];
 it("initialize detects CHOCHs again on the renumbered candles", async () => {
   setMinutes([[106, 99], ...LEADING, ...ROWS], START - 120);
   await initializeCandles({ countback: 20 });
-  expect(savedChochs()).toEqual([[8, "bearish", START + 360]]);
+  expect(savedChochs()).toEqual([
+    [6, "bullish", START + 240],
+    [8, "bearish", START + 360],
+  ]);
 
   // The same candles again, without the oldest one: every index moves by one.
   setMinutes([...LEADING, ...ROWS], START - 60);
   const result = await initializeCandles({ countback: 20 });
 
-  expect(savedChochs()).toEqual([[7, "bearish", START + 360]]);
-  expect(result.minuteChoch).toEqual({ detected: 1, inserted: 1 });
+  expect(savedChochs()).toEqual([
+    [5, "bullish", START + 240],
+    [7, "bearish", START + 360],
+  ]);
+  expect(result.minuteChoch).toEqual({ detected: 2, inserted: 2 });
   expect(Config.docs[0].lastMinuteChochCheckIndex).toBe(9);
 });
 
@@ -121,7 +128,7 @@ it("clear deletes CHOCHs and the detection state with the candles", async () => 
 
   const response = await clearCandles();
 
-  expect((await response.json()).deleted.minuteChochs).toBe(1);
+  expect((await response.json()).deleted.minuteChochs).toBe(2);
   expect(MinuteCandle.docs).toEqual([]);
   expect(MinuteChoch.docs).toEqual([]);
   expect(TempMinuteChoch.docs).toEqual([]);
@@ -152,4 +159,21 @@ it("an interrupted first run leaves nothing behind for the next one", async () =
   await updateChochs(MINUTE);
 
   expect(savedChochs()).toEqual(expected);
+});
+
+it("detects everything again after the rules change, and only then", async () => {
+  setMinutes([...LEADING, ...ROWS], START - 60);
+  await initializeCandles({ countback: 20 });
+  const expected = savedChochs();
+  expect((await updateChochs(MINUTE)).fromIndex).toBe(9);
+
+  // Saved by an older version, without the first CHOCH.
+  Config.docs[0].minuteChochRulesVersion = 0;
+  MinuteChoch.docs.shift();
+  const result = await updateChochs(MINUTE);
+
+  expect(result.fromIndex).toBe(0);
+  expect(savedChochs()).toEqual(expected);
+  expect(Config.docs[0].lastMinuteChochCheckIndex).toBe(9);
+  expect((await updateChochs(MINUTE)).fromIndex).toBe(9);
 });
