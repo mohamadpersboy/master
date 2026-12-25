@@ -29,8 +29,8 @@ const FIRST_CHOCH = [
   [105, 94], // CHOCH, below Min
 ];
 const AFTER = [
-  [106, 95], // higher low: the next Base is set on the previous candle
-  [113, 98],
+  [106, 95], // higher low, but the CHOCH candle before it cannot be Base
+  [113, 98], // higher low: Base is set on the previous candle
   [115, 104], // passes Max while still waiting for Break
 ];
 

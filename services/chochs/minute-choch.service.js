@@ -134,11 +134,19 @@ export async function chochDetector(
     knownPreviousCandle ??
     (await MinuteCandle.findOne({ index: candle.index - 1 }).lean());
 
+  // The candle that completed the last CHOCH cannot also be the next Base.
+  const canPreviousBeBase =
+    !lastChoch || previousCandle?.index > lastChoch.index;
+
   //===================================================================//
   //                  BEARISH -> WAITING BASE                          //
   //===================================================================//
 
-  if (primary.type === "bearish" && primary.base === null) {
+  if (
+    primary.type === "bearish" &&
+    primary.base === null &&
+    canPreviousBeBase
+  ) {
     if (previousCandle?.high > candle.high) {
       primary.base = previousCandle;
       await primary.save();
@@ -332,7 +340,11 @@ export async function chochDetector(
   //                   BULLISH -> WAITING BASE                         //
   //===================================================================//
 
-  if (primary.type === "bullish" && primary.base === null) {
+  if (
+    primary.type === "bullish" &&
+    primary.base === null &&
+    canPreviousBeBase
+  ) {
     if (previousCandle?.low < candle.low) {
       primary.base = previousCandle;
       await primary.save();
