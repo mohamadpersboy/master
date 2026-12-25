@@ -23,10 +23,16 @@ function query(docs, finish) {
     sort(order) {
       result = [...result].sort((a, b) => {
         for (const [field, direction] of Object.entries(order)) {
-          if (a[field] !== b[field]) return (a[field] - b[field]) * direction;
+          if (a[field] !== b[field]) {
+            return (a[field] > b[field] ? 1 : -1) * direction;
+          }
         }
         return 0;
       });
+      return chain;
+    },
+    limit(count) {
+      result = result.slice(0, count);
       return chain;
     },
     select: () => chain,
