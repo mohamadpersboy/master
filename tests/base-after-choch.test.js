@@ -32,6 +32,24 @@ function candle(type, index) {
   return { index, time: index * 60, open: l, high: h, low: l, close: h };
 }
 
+function setState(primaryType, primary = {}) {
+  TempMinuteChoch.docs = ["primary", "secondary"].map((name) => {
+    const doc = {
+      name,
+      type: name === "primary" ? primaryType : "",
+      base: null,
+      break: null,
+      min: null,
+      max: null,
+      bullishCh: null,
+      bearishCh: null,
+      ...(name === "primary" && primary),
+      save: async () => doc,
+    };
+    return doc;
+  });
+}
+
 describe.each([
   ["bullish", "bearish", "bullishCh"],
   ["bearish", "bullish", "bearishCh"],
@@ -39,23 +57,7 @@ describe.each([
   beforeEach(() => {
     const closing = candle(last, 1);
     MinuteChoch.docs = [{ index: 1, type: last, [ch]: closing }];
-    TempMinuteChoch.docs = [
-      ["primary", next],
-      ["secondary", ""],
-    ].map(([name, type]) => {
-      const doc = {
-        name,
-        type,
-        base: null,
-        break: null,
-        min: null,
-        max: null,
-        bullishCh: null,
-        bearishCh: null,
-        save: async () => doc,
-      };
-      return doc;
-    });
+    setState(next);
   });
 
   it("is never the candle that completed it", async () => {
@@ -72,5 +74,40 @@ describe.each([
     await detectChoChs(1);
 
     expect(TempMinuteChoch.docs[0].base.index).toBe(2);
+  });
+});
+
+describe.each([
+  ["bearish", "min"],
+  ["bullish", "max"],
+])("Secondary Base in a %s structure", (type, extreme) => {
+  // Seen from a bearish structure, ROWS[1] is its Break.
+  const mirrored = type === "bearish" ? "bullish" : "bearish";
+  // Out of reach, so no CHOCH is found.
+  const farAway = { index: 0, time: 0, high: 1000, low: -1000 };
+
+  beforeEach(() => {
+    MinuteChoch.docs = [];
+    setState(type, {
+      base: candle(mirrored, 0),
+      break: candle(mirrored, 1),
+      [extreme]: farAway,
+    });
+  });
+
+  it("is never the primary Break", async () => {
+    MinuteCandle.docs = [0, 1, 2].map((index) => candle(mirrored, index));
+
+    await detectChoChs(1);
+
+    expect(TempMinuteChoch.docs[1].base).toBeNull();
+  });
+
+  it("can be the candle right after the primary Break", async () => {
+    MinuteCandle.docs = [0, 1, 2, 3].map((index) => candle(mirrored, index));
+
+    await detectChoChs(1);
+
+    expect(TempMinuteChoch.docs[1].base.index).toBe(2);
   });
 });

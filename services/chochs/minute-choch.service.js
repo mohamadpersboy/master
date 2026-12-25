@@ -240,7 +240,11 @@ export async function chochDetector(
     primary.min !== null &&
     primary.bearishCh === null
   ) {
-    if (secondary.base === null && primary.break.index < candle.index) {
+    // The primary Break cannot also be the secondary Base.
+    if (
+      secondary.base === null &&
+      primary.break.index < previousCandle?.index
+    ) {
       if (previousCandle?.high > candle.high) {
         secondary.base = previousCandle;
         secondary.type = "bearish";
@@ -438,7 +442,11 @@ export async function chochDetector(
     primary.max !== null &&
     primary.bullishCh === null
   ) {
-    if (secondary.base === null && primary.break.index < candle.index) {
+    // The primary Break cannot also be the secondary Base.
+    if (
+      secondary.base === null &&
+      primary.break.index < previousCandle?.index
+    ) {
       if (previousCandle?.low < candle.low) {
         secondary.base = previousCandle;
         secondary.type = "bullish";
