@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import MinuteCandle from "@/models/minute-candle.model";
 import MinuteChoch from "@/models/minute-choch.model";
 import TempMinuteChoch from "@/models/temp-minute-choch.model";
-import { detectChoChs } from "@/services/chochs/minute-choch.service";
+import { detectChoChs } from "@/services/chochs/choch-detector";
+import { MINUTE } from "@/services/chochs/choch-timeframes";
 
 const fakeModel = vi.hoisted(() => async () => {
   const { createFakeModel } = await import("./helpers/fake-model");
@@ -63,7 +64,7 @@ describe.each([
   it("is never the candle that completed it", async () => {
     MinuteCandle.docs = [0, 1, 2].map((index) => candle(last, index));
 
-    await detectChoChs(1);
+    await detectChoChs(MINUTE, 1);
 
     expect(TempMinuteChoch.docs[0].base).toBeNull();
   });
@@ -71,7 +72,7 @@ describe.each([
   it("can be the candle right after it", async () => {
     MinuteCandle.docs = [0, 1, 2, 3].map((index) => candle(last, index));
 
-    await detectChoChs(1);
+    await detectChoChs(MINUTE, 1);
 
     expect(TempMinuteChoch.docs[0].base.index).toBe(2);
   });
@@ -98,7 +99,7 @@ describe.each([
   it("is never the primary Break", async () => {
     MinuteCandle.docs = [0, 1, 2].map((index) => candle(mirrored, index));
 
-    await detectChoChs(1);
+    await detectChoChs(MINUTE, 1);
 
     expect(TempMinuteChoch.docs[1].base).toBeNull();
   });
@@ -106,7 +107,7 @@ describe.each([
   it("can be the candle right after the primary Break", async () => {
     MinuteCandle.docs = [0, 1, 2, 3].map((index) => candle(mirrored, index));
 
-    await detectChoChs(1);
+    await detectChoChs(MINUTE, 1);
 
     expect(TempMinuteChoch.docs[1].base.index).toBe(2);
   });

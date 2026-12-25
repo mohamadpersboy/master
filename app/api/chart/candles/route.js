@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import connectDB from "@/lib/mongodb";
 import getChartCandles from "@/services/chart/get-chart-candles";
+import { getTimeframe } from "@/services/chochs/choch-timeframes";
 
 export const runtime = "nodejs";
 
@@ -16,9 +17,17 @@ function readInteger(searchParams, name) {
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
+    const timeframe = getTimeframe(searchParams.get("timeframe") ?? "minute");
     const before = readInteger(searchParams, "before");
     const after = readInteger(searchParams, "after");
     const limit = readInteger(searchParams, "limit") ?? DEFAULT_LIMIT;
+
+    if (!timeframe) {
+      return NextResponse.json(
+        { success: false, message: "timeframe must be minute or quarter." },
+        { status: 400 }
+      );
+    }
 
     if (
       [before, after].some(
@@ -41,7 +50,7 @@ export async function GET(request) {
 
     return NextResponse.json({
       success: true,
-      ...(await getChartCandles({ before, after, limit })),
+      ...(await getChartCandles(timeframe, { before, after, limit })),
     });
   } catch (error) {
     console.error("Get chart candles error:", error);

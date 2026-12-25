@@ -3,6 +3,7 @@ import { formatTehranTime } from "@/utils/tehran-time";
 const TEMPORARY_NAMES = { primary: "Primary", secondary: "Secondary" };
 
 export default function ChochSidebar({
+  title,
   chochs,
   temporary,
   selectedId,
@@ -27,7 +28,7 @@ export default function ChochSidebar({
       >
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 px-4">
           <h2 className="text-sm font-bold text-slate-900">
-            CHOCHهای یک‌دقیقه‌ای
+            {title}
           </h2>
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-600">
             {chochs.length}

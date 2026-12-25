@@ -3,6 +3,8 @@
 import axios from "axios";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { TIMEFRAME_SECONDS } from "@/utils/timeframes";
+
 const PAGE_SIZE = 1000;
 const MAX_PAGE_SIZE = 5000;
 
@@ -15,16 +17,19 @@ async function fetchCandles(params) {
   return data;
 }
 
-async function fetchStructures() {
-  const { data } = await axios.get("/api/chart/chochs");
+async function fetchStructures(timeframe) {
+  const { data } = await axios.get("/api/chart/chochs", {
+    params: { timeframe },
+  });
   return { chochs: data.chochs, temporary: data.temporary };
 }
 
 /**
  * Candles and CHOCHs shown on the chart. Candles are loaded in pages from the
  * newest backwards, so opening the chart does not wait for the whole history.
+ * The timeframe must stay the same while the component is mounted.
  */
-export default function useChartData() {
+export default function useChartData(timeframe) {
   const [data, setData] = useState({
     candles: [],
     chochs: [],
@@ -46,7 +51,10 @@ export default function useChartData() {
   useEffect(() => {
     let active = true;
 
-    Promise.all([fetchCandles({ limit: PAGE_SIZE }), fetchStructures()])
+    Promise.all([
+      fetchCandles({ timeframe, limit: PAGE_SIZE }),
+      fetchStructures(timeframe),
+    ])
       .then(([page, structures]) => {
         if (!active) return;
         hasMoreRef.current = page.hasMore;
@@ -63,7 +71,7 @@ export default function useChartData() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [timeframe]);
 
   /** Load older candles: one page, or as many as it takes to reach a time. */
   const loadOlder = useCallback(
@@ -82,8 +90,13 @@ export default function useChartData() {
           if (untilTime !== null && before <= untilTime) return;
 
           const missing =
-            untilTime === null ? 0 : Math.ceil((before - untilTime) / 60);
+            untilTime === null
+              ? 0
+              : Math.ceil(
+                  (before - untilTime) / TIMEFRAME_SECONDS[timeframe]
+                );
           const page = await fetchCandles({
+            timeframe,
             before,
             limit: Math.min(Math.max(missing, PAGE_SIZE), MAX_PAGE_SIZE),
           });
@@ -101,10 +114,10 @@ export default function useChartData() {
         });
       await loadingOlderRef.current;
     },
-    [showCandles]
+    [showCandles, timeframe]
   );
 
-  /** Fetch new candles from Faraz, detect their CHOCHs, then show both. */
+  /** Fetch new candles from Faraz, detect the CHOCHs of every timeframe, then show. */
   const update = useCallback(async () => {
     setStatus("updating");
     setError(null);
@@ -112,10 +125,12 @@ export default function useChartData() {
     try {
       await axios.post("/api/candles/update");
       await axios.post("/api/chochs/minute/update");
+      await axios.post("/api/chochs/quarter/update");
 
       let hasNewer = true;
       while (hasNewer) {
         const page = await fetchCandles({
+          timeframe,
           after: candlesRef.current.at(-1)?.time,
           limit: MAX_PAGE_SIZE,
         });
@@ -123,14 +138,14 @@ export default function useChartData() {
         hasNewer = page.hasMore;
       }
 
-      const structures = await fetchStructures();
+      const structures = await fetchStructures(timeframe);
       setData((current) => ({ ...current, ...structures }));
     } catch (failure) {
       setError(readError(failure));
     } finally {
       setStatus("ready");
     }
-  }, [showCandles]);
+  }, [showCandles, timeframe]);
 
   return { ...data, status, error, loadOlder, update };
 }

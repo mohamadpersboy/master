@@ -1,5 +1,3 @@
-import MinuteChoch from "@/models/minute-choch.model";
-import TempMinuteChoch from "@/models/temp-minute-choch.model";
 import { KEY_CANDLE_ROLES } from "@/utils/key-candles";
 
 function toStructure(choch, { id, temporary }) {
@@ -23,13 +21,13 @@ function toStructure(choch, { id, temporary }) {
 }
 
 /**
- * Every confirmed M1 CHOCH, newest first, and the primary/secondary structures
+ * Every confirmed CHOCH of a timeframe, newest first, and the primary/secondary structures
  * still being formed. The database keeps only the current temporary state.
  */
-export default async function getChartChochs() {
+export default async function getChartChochs({ ChochModel, TempChochModel }) {
   const [chochs, temporary] = await Promise.all([
-    MinuteChoch.find({}).sort({ index: -1 }).lean(),
-    TempMinuteChoch.find({}).sort({ name: 1 }).lean(),
+    ChochModel.find({}).sort({ index: -1 }).lean(),
+    TempChochModel.find({}).sort({ name: 1 }).lean(),
   ]);
 
   return {

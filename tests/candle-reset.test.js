@@ -8,7 +8,8 @@ import MinuteChoch from "@/models/minute-choch.model";
 import TempMinuteChoch from "@/models/temp-minute-choch.model";
 import { initializeCandles } from "@/services/candles/initialize-candles.service";
 import { updateCandles } from "@/services/candles/update-candles.service";
-import updateMinuteChochs from "@/services/chochs/update-minute-chochs.service";
+import { MINUTE } from "@/services/chochs/choch-timeframes";
+import updateChochs from "@/services/chochs/update-chochs.service";
 
 vi.mock("axios", () => ({ default: { get: vi.fn() } }));
 vi.mock("@/lib/mongodb", () => ({ default: async () => {} }));
@@ -26,7 +27,9 @@ vi.mock("@/models/fifteen-minute-candle.model", fakeModel);
 vi.mock("@/models/five-second-candle.model", fakeModel);
 vi.mock("@/models/minute-candle.model", fakeModel);
 vi.mock("@/models/minute-choch.model", fakeModel);
+vi.mock("@/models/quarter-choch.model", fakeModel);
 vi.mock("@/models/temp-minute-choch.model", fakeModel);
+vi.mock("@/models/temp-quarter-choch.model", fakeModel);
 
 const START = 1_800_000_000;
 
@@ -132,7 +135,7 @@ it("adding a new closed candle keeps the saved CHOCHs", async () => {
 
   setMinutes([...LEADING, ...ROWS, [103, 97]], START - 60);
   await updateCandles();
-  const result = await updateMinuteChochs();
+  const result = await updateChochs(MINUTE);
 
   expect(MinuteCandle.docs).toHaveLength(11);
   expect(result.fromIndex).toBe(9);
@@ -146,7 +149,7 @@ it("an interrupted first run leaves nothing behind for the next one", async () =
 
   // Saved results and state, but the checkpoint was never moved.
   Config.docs[0].lastMinuteChochCheckIndex = 0;
-  await updateMinuteChochs();
+  await updateChochs(MINUTE);
 
   expect(savedChochs()).toEqual(expected);
 });

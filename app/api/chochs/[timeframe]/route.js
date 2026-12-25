@@ -1,13 +1,23 @@
 import { NextResponse } from "next/server";
 
 import connectDB from "@/lib/mongodb";
-import MinuteChoch from "@/models/minute-choch.model";
-import resetMinuteChochs from "@/services/chochs/reset-minute-chochs.service";
+import { getTimeframe } from "@/services/chochs/choch-timeframes";
+import resetChochs from "@/services/chochs/reset-chochs.service";
 
 export const runtime = "nodejs";
 
-export async function GET(request) {
+export async function GET(request, { params }) {
   try {
+    const { timeframe: name } = await params;
+    const timeframe = getTimeframe(name);
+
+    if (!timeframe) {
+      return NextResponse.json(
+        { success: false, message: "timeframe must be minute or quarter." },
+        { status: 404 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const page = Number(searchParams.get("page") ?? 1);
     const limit = Number(searchParams.get("limit") ?? 10);
@@ -33,7 +43,7 @@ export async function GET(request) {
 
     await connectDB();
 
-    const result = await MinuteChoch.paginate(
+    const result = await timeframe.ChochModel.paginate(
       {},
       {
         page,
@@ -58,36 +68,46 @@ export async function GET(request) {
       },
     });
   } catch (error) {
-    console.error("Get minute CHOCHs error:", error);
+    console.error("Get CHOCHs error:", error);
 
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to get minute CHOCHs.",
+        message: error.message || "Failed to get CHOCHs.",
       },
       { status: 500 }
     );
   }
 }
 
-export async function DELETE() {
+export async function DELETE(_request, { params }) {
   try {
+    const { timeframe: name } = await params;
+    const timeframe = getTimeframe(name);
+
+    if (!timeframe) {
+      return NextResponse.json(
+        { success: false, message: "timeframe must be minute or quarter." },
+        { status: 404 }
+      );
+    }
+
     await connectDB();
 
-    const deleted = await resetMinuteChochs();
+    const deleted = await resetChochs(timeframe);
 
     return NextResponse.json({
       success: true,
       deleted,
-      reset: { lastMinuteChochCheckIndex: 0 },
+      reset: { [timeframe.checkpointField]: 0 },
     });
   } catch (error) {
-    console.error("Delete minute CHOCHs error:", error);
+    console.error("Delete CHOCHs error:", error);
 
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to delete minute CHOCHs.",
+        message: error.message || "Failed to delete CHOCHs.",
       },
       { status: 500 }
     );

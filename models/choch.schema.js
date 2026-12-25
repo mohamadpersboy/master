@@ -1,4 +1,5 @@
 import { Schema } from "mongoose";
+import mongoosePaginate from "mongoose-paginate-v2";
 
 const timeSeriesDataSchema = new Schema(
   {
@@ -88,5 +89,7 @@ const chochSchema = new Schema(
 );
 
 chochSchema.index({ index: 1, type: 1 }, { unique: true });
+
+chochSchema.plugin(mongoosePaginate);
 
 export default chochSchema;
