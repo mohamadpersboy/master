@@ -7,6 +7,9 @@ import { TIMEFRAME_SECONDS } from "@/utils/timeframes";
 
 const PAGE_SIZE = 1000;
 const MAX_PAGE_SIZE = 5000;
+// Off while the CHOCHs of the stored candles are being reviewed (decision,
+// 2026-12-25): updating then only runs the detection.
+const FETCH_NEW_CANDLES = false;
 
 function readError(error) {
   return error.response?.data?.message || error.message;
@@ -126,9 +129,11 @@ export default function useChartData(timeframe) {
     setError(null);
 
     try {
-      await axios
-        .post("/api/candles/update")
-        .catch((failure) => setError(readError(failure)));
+      if (FETCH_NEW_CANDLES) {
+        await axios
+          .post("/api/candles/update")
+          .catch((failure) => setError(readError(failure)));
+      }
       await axios.post("/api/chochs/minute/update");
       await axios.post("/api/chochs/quarter/update");
 

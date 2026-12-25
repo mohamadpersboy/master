@@ -113,7 +113,7 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
               disabled={busy}
               className="h-10 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
             >
-              {status === "updating" ? "در حال دریافت…" : "به‌روزرسانی"}
+              {status === "updating" ? "در حال تشخیص…" : "تشخیص CHOCH"}
             </button>
           </div>
         </header>

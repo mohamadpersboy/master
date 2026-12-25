@@ -27,11 +27,11 @@ CHOCH detection on M1 and M15 candles in the JavaScript Next.js project. The M15
 - Special CHOCH is checked on every candle until Break is found, also after Base is set. It compares with the latest CHOCH, including one found earlier in the same run, and returns an object; it does not write to the database.
 
 - The home page is a chart for checking CHOCHs by eye, with a switch between M1 and M15. Candles keep a green/red outline; key candles are filled with the colour of their most important role (CH, Break, Min/Max, Base) and labelled with all of them. Temporary structures are paler and in parentheses; only the current ones exist in the database.
-- The chart reads candles in pages (`/api/chart/candles`) and all CHOCHs at once (`/api/chart/chochs`), and shows times in Tehran time. Its update button runs the candle update and then the CHOCH update of both timeframes, until the scheduled runner exists.
+- The chart reads candles in pages (`/api/chart/candles`) and all CHOCHs at once (`/api/chart/chochs`), and shows times in Tehran time. Its button runs the CHOCH update of both timeframes, and also the candle update when that is switched on, until the scheduled runner exists.
 
 ## Latest change
 
-- The update button detects CHOCHs on the stored candles even when Faraz refuses to send new ones; the Faraz error is still shown. Faraz errors no longer put the session cookies in the server logs.
+- The chart's button only detects CHOCHs on the stored candles for now; no new candles are fetched until those are reviewed (decision, 2026-12-25; `FETCH_NEW_CANDLES` in `use-chart-data.js`). Once fetching is on again, a refusal by Faraz is shown but does not stop the detection. Faraz errors no longer put the session cookies in the server logs.
 - Added M15 CHOCH detection, its API (`/api/chochs/quarter`) and the M1/M15 switch on the chart.
 - The candle of the last CHOCH can no longer become the next primary Base, and the primary Break can no longer become the secondary Base.
 - Added the chart dashboard on the home page.
