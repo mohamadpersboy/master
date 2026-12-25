@@ -3,7 +3,9 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { GET as getCandles } from "@/app/api/chart/candles/route";
 import { GET as getChochs } from "@/app/api/chart/chochs/route";
 import MinuteCandle from "@/models/minute-candle.model";
+import FifteenMinuteCandle from "@/models/fifteen-minute-candle.model";
 import MinuteChoch from "@/models/minute-choch.model";
+import QuarterChoch from "@/models/quarter-choch.model";
 import TempMinuteChoch from "@/models/temp-minute-choch.model";
 
 vi.mock("@/lib/mongodb", () => ({ default: async () => {} }));
@@ -13,7 +15,10 @@ const fakeModel = vi.hoisted(() => async () => {
   return { default: createFakeModel() };
 });
 
+vi.mock("@/models/fifteen-minute-candle.model", fakeModel);
 vi.mock("@/models/minute-candle.model", fakeModel);
+vi.mock("@/models/quarter-choch.model", fakeModel);
+vi.mock("@/models/temp-quarter-choch.model", fakeModel);
 vi.mock("@/models/minute-choch.model", fakeModel);
 vi.mock("@/models/temp-minute-choch.model", fakeModel);
 
@@ -59,7 +64,7 @@ it("returns confirmed CHOCHs and only the temporary ones that have candles", asy
     { name: "primary", type: "bearish", base: candle(10) },
   ];
 
-  const { chochs, temporary } = await (await getChochs()).json();
+  const { chochs, temporary } = await (await getChochs(new Request("https://master.test/api/chart/chochs"))).json();
 
   expect(chochs.map(({ id, special }) => [id, special])).toEqual([
     ["9:bullish", true],
@@ -69,4 +74,17 @@ it("returns confirmed CHOCHs and only the temporary ones that have candles", asy
   expect(temporary).toMatchObject([
     { id: "primary", temporary: true, special: false, candles: { base: { index: 10, time: 600 } } },
   ]);
+});
+
+it("reads only the requested timeframe", async () => {
+  FifteenMinuteCandle.docs = [{ index: 0, time: 900 }];
+  QuarterChoch.docs = [{ index: 3, type: "bullish" }];
+  const structures = async (query) =>
+    (await getChochs(new Request(`https://master.test/api/chart/chochs${query}`))).json();
+
+  expect((await readCandles("?timeframe=quarter")).times).toEqual([900]);
+  expect((await structures("?timeframe=quarter")).chochs).toHaveLength(1);
+  expect((await structures("")).chochs).toHaveLength(0);
+  expect((await readCandles("?timeframe=hour")).status).toBe(400);
+  expect((await structures("?timeframe=hour")).success).toBe(false);
 });

@@ -4,7 +4,8 @@ import FiveSecondCandle from "@/models/five-second-candle.model";
 import MinuteCandle from "@/models/minute-candle.model";
 import MinuteChoch from "@/models/minute-choch.model";
 import TempMinuteChoch from "@/models/temp-minute-choch.model";
-import { detectChoChs } from "@/services/chochs/minute-choch.service";
+import { detectChoChs } from "@/services/chochs/choch-detector";
+import { MINUTE } from "@/services/chochs/choch-timeframes";
 
 const fakeModel = vi.hoisted(() => async () => {
   const { createFakeModel } = await import("./helpers/fake-model");
@@ -81,7 +82,7 @@ describe.each([
     setStartingType(first);
     setCandles(first, [...FIRST_CHOCH, ...AFTER]);
 
-    const chochs = await detectChoChs(0);
+    const chochs = await detectChoChs(MINUTE, 0);
 
     expect(summary(chochs)).toEqual(expected);
     expect(chochs[1].base).toBeNull();
@@ -97,7 +98,7 @@ describe.each([
 
     for (let count = 1; count <= rows.length; count += 1) {
       setCandles(first, rows.slice(0, count));
-      MinuteChoch.docs.push(...(await detectChoChs(count - 2)));
+      MinuteChoch.docs.push(...(await detectChoChs(MINUTE, count - 2)));
     }
 
     expect(summary(MinuteChoch.docs)).toEqual(expected);
@@ -107,6 +108,6 @@ describe.each([
     setStartingType(first);
     setCandles(first, [...FIRST_CHOCH, ...AFTER.slice(0, 2), [114, 104]]);
 
-    expect(summary(await detectChoChs(0))).toEqual([[6, first]]);
+    expect(summary(await detectChoChs(MINUTE, 0))).toEqual([[6, first]]);
   });
 });

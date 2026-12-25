@@ -1,49 +1,34 @@
-import FiveSecondCandle from "@/models/five-second-candle.model";
-import MinuteCandle from "@/models/minute-candle.model";
-import MinuteChoch from "@/models/minute-choch.model";
-import TempMinuteChoch from "@/models/temp-minute-choch.model";
-
 //=======================================================================//
-//                          DETECT MINUTE CHOCH                          //
+//                             DETECT CHOCHS                             //
 //=======================================================================//
 
-export async function detectChoChs(fromIndex = 0) {
-  const { primary, secondary } = await getOrCreateTempChoch();
+/**
+ * Detect the CHOCHs of every candle after fromIndex. The rules are the same in
+ * every timeframe; see choch-timeframes.js for what differs.
+ */
+export async function detectChoChs(timeframe, fromIndex = 0) {
+  const { CandleModel, ChochModel } = timeframe;
+  const { primary, secondary } = await getOrCreateTempChoch(timeframe);
 
-  const candles = await MinuteCandle.find({
+  const candles = await CandleModel.find({
     index: { $gt: fromIndex },
   })
     .sort({ index: 1 })
     .lean();
 
-  const lastCandle = candles.at(-1);
-
-  // Only the latest closed M1 candle has M5s candles. Selecting them by time
-  // keeps stale ones from being applied to a different minute.
-  const latestFiveSecondCandles = lastCandle
-    ? await FiveSecondCandle.find({
-        time: { $gte: lastCandle.time, $lt: lastCandle.time + 60 },
-      })
-        .sort({ time: 1 })
-        .lean()
-    : [];
-
   // Special CHOCH compares with the latest CHOCH. Those found in this run are
   // persisted only after it ends, so the latest one is tracked here.
-  let lastChoch = await MinuteChoch.findOne().sort({ index: -1 }).lean();
+  let lastChoch = await ChochModel.findOne().sort({ index: -1 }).lean();
 
   const chochs = [];
   const detectedKeys = new Set();
 
   for (const [position, candle] of candles.entries()) {
-    const fiveSecondCandles =
-      candle.index === lastCandle.index ? latestFiveSecondCandles : [];
-
     const choch = await chochDetector(
+      timeframe,
       candle,
       primary,
       secondary,
-      fiveSecondCandles,
       lastChoch,
       candles[position - 1]
     );
@@ -71,11 +56,11 @@ export async function detectChoChs(fromIndex = 0) {
 //                       GET OR CREATE TEMP CHOCH                        //
 //=======================================================================//
 
-export async function getOrCreateTempChoch() {
-  let primary = await TempMinuteChoch.findOne({ name: "primary" });
+async function getOrCreateTempChoch({ TempChochModel }) {
+  let primary = await TempChochModel.findOne({ name: "primary" });
 
   if (!primary) {
-    primary = await TempMinuteChoch.create({
+    primary = await TempChochModel.create({
       name: "primary",
       type: "bearish",
       base: null,
@@ -89,10 +74,10 @@ export async function getOrCreateTempChoch() {
     });
   }
 
-  let secondary = await TempMinuteChoch.findOne({ name: "secondary" });
+  let secondary = await TempChochModel.findOne({ name: "secondary" });
 
   if (!secondary) {
-    secondary = await TempMinuteChoch.create({
+    secondary = await TempChochModel.create({
       name: "secondary",
       type: "",
       base: null,
@@ -110,20 +95,22 @@ export async function getOrCreateTempChoch() {
 }
 
 //=======================================================================//
-//                           MINUTE CHOCH DETECTOR                       //
+//                             CHOCH DETECTOR                            //
 //=======================================================================//
 
-export async function chochDetector(
+async function chochDetector(
+  timeframe,
   candle,
   primary,
   secondary,
-  fiveSecondCandles = [],
   lastChoch = null,
   knownPreviousCandle = null
 ) {
   if (!primary || !secondary) {
     throw new Error("Primary or Secondary CHOCH data not found.");
   }
+
+  const { CandleModel } = timeframe;
 
   if (candle.index < 1) {
     return null;
@@ -132,7 +119,7 @@ export async function chochDetector(
   // Within a run the previous candle is already loaded; only the first needs a read.
   const previousCandle =
     knownPreviousCandle ??
-    (await MinuteCandle.findOne({ index: candle.index - 1 }).lean());
+    (await CandleModel.findOne({ index: candle.index - 1 }).lean());
 
   // The candle that completed the last CHOCH cannot also be the next Base.
   const canPreviousBeBase =
@@ -160,6 +147,7 @@ export async function chochDetector(
     !(primary.base !== null && candle.high > primary.base.high)
   ) {
     const specialChoch = await createBearishSpecialChoch(
+      CandleModel,
       candle,
       primary,
       lastChoch
@@ -187,6 +175,7 @@ export async function chochDetector(
 
     if (primary.break !== null) {
       const minLowCandle = await findMinCandle(
+        CandleModel,
         primary.base.index,
         primary.break.index
       );
@@ -197,7 +186,7 @@ export async function chochDetector(
             const breakOrder = getBearishBreakOrder(
               primary.base,
               minLowCandle,
-              fiveSecondCandles
+              await findDetailCandles(timeframe, primary.break)
             );
 
             if (breakOrder === "min-first") {
@@ -260,6 +249,7 @@ export async function chochDetector(
 
       if (secondary.break !== null) {
         const minLowCandle = await findMinCandle(
+          CandleModel,
           secondary.base.index,
           secondary.break.index
         );
@@ -270,7 +260,7 @@ export async function chochDetector(
               const breakOrder = getBearishBreakOrder(
                 secondary.base,
                 minLowCandle,
-                fiveSecondCandles
+                await findDetailCandles(timeframe, secondary.break)
               );
 
               if (breakOrder === "min-first") {
@@ -328,7 +318,11 @@ export async function chochDetector(
       primary.min.low > candle.low
     ) {
       primary.bearishCh = candle;
-      primary.max = await findMaxCandle(primary.break.index, candle.index);
+      primary.max = await findMaxCandle(
+        CandleModel,
+        primary.break.index,
+        candle.index
+      );
       await primary.save();
 
       const choch = createChochFromPrimary(primary);
@@ -362,6 +356,7 @@ export async function chochDetector(
     !(primary.base !== null && candle.low < primary.base.low)
   ) {
     const specialChoch = await createBullishSpecialChoch(
+      CandleModel,
       candle,
       primary,
       lastChoch
@@ -389,6 +384,7 @@ export async function chochDetector(
 
     if (primary.break !== null) {
       const maxHighCandle = await findMaxCandle(
+        CandleModel,
         primary.base.index,
         primary.break.index
       );
@@ -399,7 +395,7 @@ export async function chochDetector(
             const breakOrder = getBullishBreakOrder(
               primary.base,
               maxHighCandle,
-              fiveSecondCandles
+              await findDetailCandles(timeframe, primary.break)
             );
 
             if (breakOrder === "max-first") {
@@ -462,6 +458,7 @@ export async function chochDetector(
 
       if (secondary.break !== null) {
         const maxHighCandle = await findMaxCandle(
+          CandleModel,
           secondary.base.index,
           secondary.break.index
         );
@@ -472,7 +469,7 @@ export async function chochDetector(
               const breakOrder = getBullishBreakOrder(
                 secondary.base,
                 maxHighCandle,
-                fiveSecondCandles
+                await findDetailCandles(timeframe, secondary.break)
               );
 
               if (breakOrder === "max-first") {
@@ -530,7 +527,11 @@ export async function chochDetector(
       primary.max.high < candle.high
     ) {
       primary.bullishCh = candle;
-      primary.min = await findMinCandle(primary.break.index, candle.index);
+      primary.min = await findMinCandle(
+        CandleModel,
+        primary.break.index,
+        candle.index
+      );
       await primary.save();
 
       const choch = createChochFromPrimary(primary);
@@ -549,17 +550,17 @@ export async function chochDetector(
 //                     BEARISH / BULLISH BREAK ORDER                    //
 //=======================================================================//
 
-function getBearishBreakOrder(base, min, fiveSecondCandles) {
-  if (!Array.isArray(fiveSecondCandles) || fiveSecondCandles.length === 0) {
-    // Historical M1 candles have no M5s detail: assume Min was broken first.
+function getBearishBreakOrder(base, min, detailCandles) {
+  if (detailCandles.length === 0) {
+    // Without smaller candles there is no detail: assume Min was broken first.
     return "min-first";
   }
 
-  for (const candle of fiveSecondCandles) {
+  for (const candle of detailCandles) {
     const breakHit = candle.high >= base.high;
     const minHit = candle.low <= min.low;
 
-    // If both happen in one M5s candle, Break is considered first.
+    // If both happen in one smaller candle, Break is considered first.
     if (breakHit) {
       return "break-first";
     }
@@ -569,21 +570,21 @@ function getBearishBreakOrder(base, min, fiveSecondCandles) {
     }
   }
 
-  // Incomplete M5s data cannot settle the order: use the same assumption.
+  // Incomplete detail cannot settle the order: use the same assumption.
   return "min-first";
 }
 
-function getBullishBreakOrder(base, max, fiveSecondCandles) {
-  if (!Array.isArray(fiveSecondCandles) || fiveSecondCandles.length === 0) {
-    // Historical M1 candles have no M5s detail: assume Max was broken first.
+function getBullishBreakOrder(base, max, detailCandles) {
+  if (detailCandles.length === 0) {
+    // Without smaller candles there is no detail: assume Max was broken first.
     return "max-first";
   }
 
-  for (const candle of fiveSecondCandles) {
+  for (const candle of detailCandles) {
     const breakHit = candle.low <= base.low;
     const maxHit = candle.high >= max.high;
 
-    // If both happen in one M5s candle, Break is considered first.
+    // If both happen in one smaller candle, Break is considered first.
     if (breakHit) {
       return "break-first";
     }
@@ -593,16 +594,25 @@ function getBullishBreakOrder(base, max, fiveSecondCandles) {
     }
   }
 
-  // Incomplete M5s data cannot settle the order: use the same assumption.
+  // Incomplete detail cannot settle the order: use the same assumption.
   return "max-first";
+}
+
+/** The smaller candles inside one candle, matched by time, oldest first. */
+async function findDetailCandles({ DetailCandleModel, seconds }, candle) {
+  return DetailCandleModel.find({
+    time: { $gte: candle.time, $lt: candle.time + seconds },
+  })
+    .sort({ time: 1 })
+    .lean();
 }
 
 //=======================================================================//
 //                           FIND MIN / MAX CANDLE                      //
 //=======================================================================//
 
-async function findMinCandle(fromIndex, toIndex) {
-  return MinuteCandle.findOne({
+async function findMinCandle(CandleModel, fromIndex, toIndex) {
+  return CandleModel.findOne({
     index: {
       $gt: fromIndex,
       $lt: toIndex,
@@ -612,8 +622,8 @@ async function findMinCandle(fromIndex, toIndex) {
     .lean();
 }
 
-async function findMaxCandle(fromIndex, toIndex) {
-  return MinuteCandle.findOne({
+async function findMaxCandle(CandleModel, fromIndex, toIndex) {
+  return CandleModel.findOne({
     index: {
       $gt: fromIndex,
       $lt: toIndex,
@@ -627,7 +637,12 @@ async function findMaxCandle(fromIndex, toIndex) {
 //                     CREATE BEARISH / BULLISH SPECIAL CHOCH           //
 //=======================================================================//
 
-async function createBearishSpecialChoch(candle, primary, lastChoch) {
+async function createBearishSpecialChoch(
+  CandleModel,
+  candle,
+  primary,
+  lastChoch
+) {
   if (!lastChoch?.min || !lastChoch?.bullishCh) {
     return null;
   }
@@ -637,6 +652,7 @@ async function createBearishSpecialChoch(candle, primary, lastChoch) {
   }
 
   const maxHighCandle = await findMaxCandle(
+    CandleModel,
     lastChoch.bullishCh.index,
     candle.index
   );
@@ -657,7 +673,12 @@ async function createBearishSpecialChoch(candle, primary, lastChoch) {
   return choch;
 }
 
-async function createBullishSpecialChoch(candle, primary, lastChoch) {
+async function createBullishSpecialChoch(
+  CandleModel,
+  candle,
+  primary,
+  lastChoch
+) {
   if (!lastChoch?.max || !lastChoch?.bearishCh) {
     return null;
   }
@@ -667,6 +688,7 @@ async function createBullishSpecialChoch(candle, primary, lastChoch) {
   }
 
   const minLowCandle = await findMinCandle(
+    CandleModel,
     lastChoch.bearishCh.index,
     candle.index
   );

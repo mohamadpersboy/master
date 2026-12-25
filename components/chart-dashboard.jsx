@@ -6,9 +6,15 @@ import CandleChart from "@/components/candle-chart";
 import ChochSidebar from "@/components/choch-sidebar";
 import useChartData from "@/hooks/use-chart-data";
 import { KEY_CANDLE_ROLES, collectKeyCandles } from "@/utils/key-candles";
+import { TIMEFRAME_SECONDS } from "@/utils/timeframes";
 
 // Older candles loaded beyond a selected CHOCH, so it is not at the very edge.
-const CONTEXT_SECONDS = 200 * 60;
+const CONTEXT_CANDLES = 200;
+
+const TIMEFRAMES = [
+  { name: "minute", label: "۱ دقیقه", title: "یک‌دقیقه‌ای" },
+  { name: "quarter", label: "۱۵ دقیقه", title: "پانزده‌دقیقه‌ای" },
+];
 
 const LEGEND = [
   ["Base", "base"],
@@ -22,8 +28,21 @@ const LEGEND = [
 }));
 
 export default function ChartDashboard() {
+  const [timeframe, setTimeframe] = useState("minute");
+
+  // The key gives each timeframe its own data, selection and zoom.
+  return (
+    <TimeframeDashboard
+      key={timeframe}
+      timeframe={timeframe}
+      onTimeframeChange={setTimeframe}
+    />
+  );
+}
+
+function TimeframeDashboard({ timeframe, onTimeframeChange }) {
   const { candles, chochs, temporary, status, error, loadOlder, update } =
-    useChartData();
+    useChartData(timeframe);
   const [selectedId, setSelectedId] = useState(null);
   const [focus, setFocus] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -49,15 +68,17 @@ export default function ChartDashboard() {
     const times = Object.values(structure.candles).map((candle) => candle.time);
     const from = Math.min(...times);
 
-    await loadOlder(from - CONTEXT_SECONDS);
+    await loadOlder(from - CONTEXT_CANDLES * TIMEFRAME_SECONDS[timeframe]);
     setFocus({ from, to: Math.max(...times) });
   }
 
   const busy = status !== "ready";
+  const { title } = TIMEFRAMES.find(({ name }) => name === timeframe);
 
   return (
     <div className="flex h-dvh overflow-hidden bg-slate-50">
       <ChochSidebar
+        title={`CHOCHهای ${title}`}
         chochs={chochs}
         temporary={temporary}
         selectedId={selected?.id ?? null}
@@ -76,7 +97,7 @@ export default function ChartDashboard() {
             CHOCHها
           </button>
           <h1 className="truncate text-sm font-bold text-slate-900 sm:text-base">
-            چارت یک‌دقیقه‌ای
+            چارت {title}
           </h1>
           <div className="mr-auto flex gap-2">
             <button
@@ -108,6 +129,28 @@ export default function ChartDashboard() {
 
         <main className="flex min-h-0 flex-1 flex-col bg-white lg:m-3 lg:rounded-xl lg:border lg:border-slate-200">
           <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-100 px-3 py-2 text-xs text-slate-700">
+            <div
+              role="group"
+              aria-label="تایم‌فریم"
+              className="flex rounded-lg bg-slate-100 p-0.5"
+            >
+              {TIMEFRAMES.map(({ name, label }) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={name === timeframe}
+                  disabled={status === "updating"}
+                  onClick={() => onTimeframeChange(name)}
+                  className={`h-9 rounded-md px-3 font-semibold disabled:opacity-50 ${
+                    name === timeframe
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-500"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             {LEGEND.map(({ label, color }) => (
               <span key={label} className="flex items-center gap-1.5">
                 <span

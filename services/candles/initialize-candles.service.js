@@ -7,8 +7,9 @@ import fetchMinuteCandles from "@/services/candles/fetch-minute-candles";
 import fetchQuarterCandles from "@/services/candles/fetch-quarter-candles";
 import { fetchClosedMinuteFiveSecondCandles } from "@/services/candles/fetch-five-second-candles";
 import saveFiveSecondCandles from "@/services/candles/save-five-second-candles";
-import resetMinuteChochs from "@/services/chochs/reset-minute-chochs.service";
-import updateMinuteChochs from "@/services/chochs/update-minute-chochs.service";
+import { MINUTE, QUARTER } from "@/services/chochs/choch-timeframes";
+import resetChochs from "@/services/chochs/reset-chochs.service";
+import updateChochs from "@/services/chochs/update-chochs.service";
 import fetchMinuteCandlesAfterQuarter from "@/services/candles/fetch-minute-candles-after-quarter";
 
 const ONE_MINUTE_SECONDS = 60;
@@ -93,8 +94,10 @@ export async function initializeCandles({ countback = 1440 } = {}) {
   await Promise.all([
     MinuteCandle.deleteMany({}),
     FifteenMinuteCandle.deleteMany({}),
-    resetMinuteChochs(),
   ]);
+  // One at a time: both write the same config document.
+  await resetChochs(MINUTE);
+  await resetChochs(QUARTER);
 
   // The collections are empty now, so the unique index can always be built,
   // even if duplicates were stored before it existed.
@@ -152,11 +155,19 @@ export async function initializeCandles({ countback = 1440 } = {}) {
   initializedSnapshots.set(farazConfig.symbol || "default", snapshot);
 
   // Candle indexes start over, so CHOCHs are detected again from the first one.
-  const chochs = await updateMinuteChochs();
+  const minuteChochs = await updateChochs(MINUTE);
+  const quarterChochs = await updateChochs(QUARTER);
 
   return {
     success: true,
-    minuteChoch: { detected: chochs.detected, inserted: chochs.inserted },
+    minuteChoch: {
+      detected: minuteChochs.detected,
+      inserted: minuteChochs.inserted,
+    },
+    quarterChoch: {
+      detected: quarterChochs.detected,
+      inserted: quarterChochs.inserted,
+    },
     minute: {
       previousCount: previousMinuteCount,
       deletedCount: previousMinuteCount,

@@ -6,7 +6,7 @@ const vazirmatn = Vazirmatn({ subsets: ["arabic", "latin"] });
 
 export const metadata = {
   title: "Master",
-  description: "One-minute CHOCH chart",
+  description: "CHOCH chart",
 };
 
 export default function RootLayout({ children }) {

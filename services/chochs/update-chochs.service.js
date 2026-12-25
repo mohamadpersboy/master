@@ -1,27 +1,26 @@
 import Config from "@/models/config.model";
-import MinuteCandle from "@/models/minute-candle.model";
-import MinuteChoch from "@/models/minute-choch.model";
-import { detectChoChs } from "@/services/chochs/minute-choch.service";
-import resetMinuteChochs from "@/services/chochs/reset-minute-chochs.service";
+import { detectChoChs } from "@/services/chochs/choch-detector";
+import resetChochs from "@/services/chochs/reset-chochs.service";
 
 /**
- * Detect and save the CHOCHs of every M1 candle after the last checked one.
+ * Detect and save the CHOCHs of every candle after the last checked one.
  */
-export default async function updateMinuteChochs() {
+export default async function updateChochs(timeframe) {
+  const { CandleModel, ChochModel, checkpointField } = timeframe;
   let config = await Config.findOne();
 
   if (!config) {
     config = await Config.create({});
   }
 
-  const fromIndex = config.lastMinuteChochCheckIndex ?? 0;
+  const fromIndex = config[checkpointField] ?? 0;
 
   // Leftovers of an interrupted first run must not leak into a fresh start.
   if (fromIndex === 0) {
-    await resetMinuteChochs();
+    await resetChochs(timeframe);
   }
 
-  const detectedChoChs = await detectChoChs(fromIndex);
+  const detectedChoChs = await detectChoChs(timeframe, fromIndex);
 
   const uniqueChoChs = [];
   const detectedKeys = new Set();
@@ -49,7 +48,7 @@ export default async function updateMinuteChochs() {
       },
     }));
 
-    const result = await MinuteChoch.bulkWrite(operations, {
+    const result = await ChochModel.bulkWrite(operations, {
       ordered: false,
     });
 
@@ -58,13 +57,13 @@ export default async function updateMinuteChochs() {
     const insertedIds = Object.values(result.upsertedIds || {});
     insertedChoChs =
       insertedIds.length > 0
-        ? await MinuteChoch.find({ _id: { $in: insertedIds } }).lean()
+        ? await ChochModel.find({ _id: { $in: insertedIds } }).lean()
         : [];
   }
 
   // Advance the checkpoint to the last candle processed, even when no
   // CHOCH was detected. Otherwise the same candles would be scanned again.
-  const lastProcessedCandle = await MinuteCandle.findOne({
+  const lastProcessedCandle = await CandleModel.findOne({
     index: { $gt: fromIndex },
   })
     .sort({ index: -1 })
@@ -72,13 +71,13 @@ export default async function updateMinuteChochs() {
     .lean();
 
   if (lastProcessedCandle) {
-    config.lastMinuteChochCheckIndex = lastProcessedCandle.index;
+    config[checkpointField] = lastProcessedCandle.index;
     await config.save();
   }
 
   return {
     fromIndex,
-    lastCheckedIndex: config.lastMinuteChochCheckIndex,
+    lastCheckedIndex: config[checkpointField],
     detected: detectedChoChs.length,
     inserted,
     data: insertedChoChs,

@@ -12,7 +12,8 @@ import {
   initializeCandles,
 } from "@/services/candles/initialize-candles.service";
 import { updateCandles } from "@/services/candles/update-candles.service";
-import { detectChoChs } from "@/services/chochs/minute-choch.service";
+import { detectChoChs } from "@/services/chochs/choch-detector";
+import { MINUTE } from "@/services/chochs/choch-timeframes";
 
 vi.mock("axios", () => ({ default: { get: vi.fn() } }));
 vi.mock("@/lib/mongodb", () => ({ default: async () => {} }));
@@ -30,7 +31,9 @@ vi.mock("@/models/fifteen-minute-candle.model", fakeModel);
 vi.mock("@/models/five-second-candle.model", fakeModel);
 vi.mock("@/models/minute-candle.model", fakeModel);
 vi.mock("@/models/minute-choch.model", fakeModel);
+vi.mock("@/models/quarter-choch.model", fakeModel);
 vi.mock("@/models/temp-minute-choch.model", fakeModel);
+vi.mock("@/models/temp-quarter-choch.model", fakeModel);
 
 const START = 1_800_000_000;
 // Minute 4 breaks both Base (minute 1) and Min/Max (minute 3).
@@ -232,7 +235,7 @@ describe.each([
     at(NEXT_TIME + delay);
     await updateCandles();
 
-    expectChoch(await detectChoChs(0));
+    expectChoch(await detectChoChs(MINUTE, 0));
   });
 
   it.each([2, 30, 59])(
@@ -245,7 +248,7 @@ describe.each([
       at(NEXT_TIME + delay);
       await updateCandles();
 
-      expectMovedExtreme(await detectChoChs(0));
+      expectMovedExtreme(await detectChoChs(MINUTE, 0));
     }
   );
 
@@ -254,7 +257,7 @@ describe.each([
     at(NEXT_TIME + 2);
     await updateCandles();
 
-    expectChoch(await detectChoChs(0));
+    expectChoch(await detectChoChs(MINUTE, 0));
   });
 
   it("an exact touch of Base counts as breaking it", async () => {
@@ -262,7 +265,7 @@ describe.each([
     at(NEXT_TIME + 2);
     await updateCandles();
 
-    expectChoch(await detectChoChs(0));
+    expectChoch(await detectChoChs(MINUTE, 0));
   });
 
   it("an exact touch of Min/Max counts as breaking it", async () => {
@@ -270,7 +273,7 @@ describe.each([
     at(NEXT_TIME + 2);
     await updateCandles();
 
-    expectMovedExtreme(await detectChoChs(0));
+    expectMovedExtreme(await detectChoChs(MINUTE, 0));
   });
 
   it("assumes Min/Max first when no five-second candles exist", async () => {
@@ -279,7 +282,7 @@ describe.each([
     at(NEXT_TIME + 2);
     await updateCandles();
 
-    expectMovedExtreme(await detectChoChs(0));
+    expectMovedExtreme(await detectChoChs(MINUTE, 0));
   });
 
   it("assumes Min/Max first when the candles cannot settle it", async () => {
@@ -287,7 +290,7 @@ describe.each([
     at(NEXT_TIME + 2);
     await updateCandles();
 
-    expectMovedExtreme(await detectChoChs(0));
+    expectMovedExtreme(await detectChoChs(MINUTE, 0));
   });
 
   it("assumes Min/Max first for a minute that is not the latest", async () => {
@@ -299,7 +302,7 @@ describe.each([
     at(NEXT_TIME + 62);
     await updateCandles();
 
-    expectMovedExtreme(await detectChoChs(0));
+    expectMovedExtreme(await detectChoChs(MINUTE, 0));
   });
 
   it("still finds the candles after server memory is lost", async () => {
@@ -308,7 +311,7 @@ describe.each([
     await updateCandles();
     clearInitializedCandleSnapshots();
 
-    expectChoch(await detectChoChs(0));
+    expectChoch(await detectChoChs(MINUTE, 0));
   });
 
   it("ignores saved candles that belong to an older minute", async () => {
@@ -319,6 +322,6 @@ describe.each([
     await updateCandles();
     MinuteCandle.docs.push({ ...feed[1][4], index: 4 });
 
-    expectMovedExtreme(await detectChoChs(0));
+    expectMovedExtreme(await detectChoChs(MINUTE, 0));
   });
 });

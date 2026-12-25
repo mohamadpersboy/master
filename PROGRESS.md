@@ -2,7 +2,7 @@
 
 ## Current stage
 
-Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
+CHOCH detection on M1 and M15 candles in the JavaScript Next.js project. The M15 results are waiting for a review on the chart with real candles.
 
 ## Confirmed decisions
 
@@ -19,17 +19,19 @@ Implementing minute-timeframe CHOCH detection in the JavaScript Next.js project.
 - The 12 five-second candles belong to the latest closed M1 candle and are passed only for it; earlier M1 candles receive an empty array, because Faraz does not return old five-second candles.
 - Faraz returns every candle from `from` until now, so five-second candles are requested with `from` set to the opening time of the latest closed minute, and only the candles inside that minute are kept. The detector matches them to the M1 candle by time and never fetches.
 - Those candles are stored in MongoDB (`five-second-candle`) and replaced on every initialize/update, because server memory is not shared between requests on Vercel.
-- When the supplied five-second array is empty, or cannot settle the order, assume Min/Max is broken before Break. When both events occur in one five-second candle, assume Break occurred first.
-- In five-second candles, touching the Base or Min/Max price exactly counts as breaking it (kept for now by decision, 2026-12-23). On M1 candles, Break still requires price to go beyond Base.
+- M15 CHOCHs follow exactly the same rules as M1 and share its code (`choch-detector.js`); `choch-timeframes.js` holds what differs. The order inside an M15 candle is read from its 15 stored M1 candles. This applies to every M15 candle, not only the latest one (decision, 2026-12-25), so detecting again gives the same result.
+- When the smaller candles are missing, or cannot settle the order, assume Min/Max is broken before Break. When both events occur in one smaller candle, assume Break occurred first.
+- In the smaller candles, touching the Base or Min/Max price exactly counts as breaking it (kept for now by decision, 2026-12-23). On the timeframe's own candles, Break still requires price to go beyond Base.
 - Secondary breakMin/breakMax uses exactly the same event-order rules as Primary. A completed Secondary CHOCH is returned before resetting its state; otherwise its completed structure is transferred to Primary.
-- Wherever stored M1 candles are deleted or replaced (initialize, clear), all CHOCHs and the detection state are deleted too, and detection starts again from the first candle; initialize does this itself. Update only adds newly closed candles, so it keeps existing CHOCHs.
-- Special CHOCH is checked on every candle until Break is found, also after Base is set. It compares with the latest CHOCH, including one found earlier in the same run, and returns an object to the API route; it does not write directly to MinuteChoch.
+- Wherever stored candles are deleted or replaced (initialize, clear), all M1 and M15 CHOCHs and the detection state are deleted too, and detection starts again from the first candle; initialize does this itself. Update only adds newly closed candles, so it keeps existing CHOCHs.
+- Special CHOCH is checked on every candle until Break is found, also after Base is set. It compares with the latest CHOCH, including one found earlier in the same run, and returns an object; it does not write to the database.
 
-- The home page is a chart for checking M1 CHOCHs by eye. Candles keep a green/red outline; key candles are filled with the colour of their most important role (CH, Break, Min/Max, Base) and labelled with all of them. Temporary structures are paler and in parentheses; only the current ones exist in the database.
-- The chart reads candles in pages (`/api/chart/candles`) and all CHOCHs at once (`/api/chart/chochs`), and shows times in Tehran time. Its update button runs the two existing update routes, until the scheduled runner exists.
+- The home page is a chart for checking CHOCHs by eye, with a switch between M1 and M15. Candles keep a green/red outline; key candles are filled with the colour of their most important role (CH, Break, Min/Max, Base) and labelled with all of them. Temporary structures are paler and in parentheses; only the current ones exist in the database.
+- The chart reads candles in pages (`/api/chart/candles`) and all CHOCHs at once (`/api/chart/chochs`), and shows times in Tehran time. Its update button runs the candle update and then the CHOCH update of both timeframes, until the scheduled runner exists.
 
 ## Latest change
 
+- Added M15 CHOCH detection, its API (`/api/chochs/quarter`) and the M1/M15 switch on the chart.
 - The candle of the last CHOCH can no longer become the next primary Base, and the primary Break can no longer become the secondary Base.
 - Added the chart dashboard on the home page.
 - Initialize and clear now also delete CHOCHs, and initialize detects them again from the first candle.
