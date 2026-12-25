@@ -18,6 +18,14 @@ const configSchema = new Schema(
       type: Number,
       default: 0,
     },
+    minuteChochRulesVersion: {
+      type: Number,
+      default: 0,
+    },
+    quarterChochRulesVersion: {
+      type: Number,
+      default: 0,
+    },
     lastBosCheckIndex: {
       type: Number,
       default: 0,

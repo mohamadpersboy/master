@@ -3,6 +3,12 @@
 //=======================================================================//
 
 /**
+ * Raise this when a rule changes. The CHOCHs saved with an older version are
+ * then deleted and detected again from the first candle.
+ */
+export const CHOCH_RULES_VERSION = 1;
+
+/**
  * Detect the CHOCHs of every candle after fromIndex. The rules are the same in
  * every timeframe; see choch-timeframes.js for what differs.
  */
@@ -20,18 +26,40 @@ export async function detectChoChs(timeframe, fromIndex = 0) {
   // persisted only after it ends, so the latest one is tracked here.
   let lastChoch = await ChochModel.findOne().sort({ index: -1 }).lean();
 
+  // Nothing tells the direction before the first CHOCH, and Special CHOCH needs
+  // an earlier one. Following only one direction could wait forever for a Break,
+  // so both are followed and the first one to complete a CHOCH wins.
+  let bullishStart = lastChoch ? null : createBullishStart();
+
   const chochs = [];
   const detectedKeys = new Set();
 
   for (const [position, candle] of candles.entries()) {
-    const choch = await chochDetector(
-      timeframe,
-      candle,
-      primary,
-      secondary,
-      lastChoch,
-      candles[position - 1]
-    );
+    const detect = (structures) =>
+      chochDetector(
+        timeframe,
+        candle,
+        structures.primary,
+        structures.secondary,
+        lastChoch,
+        candles[position - 1]
+      );
+
+    let choch = await detect({ primary, secondary });
+
+    if (bullishStart) {
+      const bullishChoch = await detect(bullishStart);
+
+      if (!choch && bullishChoch) {
+        choch = bullishChoch;
+        await resetChoch(primary, "bearish");
+        await resetChoch(secondary, "");
+      }
+
+      if (choch) {
+        bullishStart = null;
+      }
+    }
 
     if (!choch) {
       continue;
@@ -56,42 +84,36 @@ export async function detectChoChs(timeframe, fromIndex = 0) {
 //                       GET OR CREATE TEMP CHOCH                        //
 //=======================================================================//
 
+const EMPTY_STRUCTURE = {
+  base: null,
+  break: null,
+  min: null,
+  max: null,
+  bullishCh: null,
+  bearishCh: null,
+  breakMin: false,
+  breakMax: false,
+};
+
 async function getOrCreateTempChoch({ TempChochModel }) {
-  let primary = await TempChochModel.findOne({ name: "primary" });
+  const getOrCreate = async (name, type) =>
+    (await TempChochModel.findOne({ name })) ??
+    (await TempChochModel.create({ name, type, ...EMPTY_STRUCTURE }));
 
-  if (!primary) {
-    primary = await TempChochModel.create({
-      name: "primary",
-      type: "bearish",
-      base: null,
-      break: null,
-      min: null,
-      max: null,
-      bullishCh: null,
-      bearishCh: null,
-      breakMin: false,
-      breakMax: false,
-    });
-  }
+  return {
+    primary: await getOrCreate("primary", "bearish"),
+    secondary: await getOrCreate("secondary", ""),
+  };
+}
 
-  let secondary = await TempChochModel.findOne({ name: "secondary" });
+/**
+ * The bullish structures followed next to the saved bearish ones until the
+ * first CHOCH. They are not saved: without a CHOCH, detection starts over.
+ */
+function createBullishStart() {
+  const create = (type) => ({ type, ...EMPTY_STRUCTURE, save: async () => {} });
 
-  if (!secondary) {
-    secondary = await TempChochModel.create({
-      name: "secondary",
-      type: "",
-      base: null,
-      break: null,
-      min: null,
-      max: null,
-      bullishCh: null,
-      bearishCh: null,
-      breakMin: false,
-      breakMax: false,
-    });
-  }
-
-  return { primary, secondary };
+  return { primary: create("bullish"), secondary: create("") };
 }
 
 //=======================================================================//

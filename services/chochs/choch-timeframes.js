@@ -20,6 +20,7 @@ export const MINUTE = {
   ChochModel: MinuteChoch,
   TempChochModel: TempMinuteChoch,
   checkpointField: "lastMinuteChochCheckIndex",
+  rulesVersionField: "minuteChochRulesVersion",
 };
 
 export const QUARTER = {
@@ -30,6 +31,7 @@ export const QUARTER = {
   ChochModel: QuarterChoch,
   TempChochModel: TempQuarterChoch,
   checkpointField: "lastQuarterChochCheckIndex",
+  rulesVersionField: "quarterChochRulesVersion",
 };
 
 const TIMEFRAMES = new Map([
