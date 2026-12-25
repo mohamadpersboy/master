@@ -42,6 +42,7 @@ CHOCH detection on M1 and M15 candles, reviewed on the chart with the stored can
 
 ## Latest change
 
+- The BOSs moved from the sidebar to a table below the M1 chart: every detail, search over all columns, filters, sorting and pages of 20. The selected BOS shows its Open, Update, Close, Min and Max candles and its 50% level. A level made by a CHOCH or by the end of the move before it has none unless price reaches the 50% later; the table then shows "—".
 - Added M1 BOS detection, its API (`/api/bos/update`) and its lines on the M1 chart. Compared with trader-1.0.0: levels no longer come from future CHOCHs, are kept between runs, `standard` can be false, and `isMatched` is really compared.
 - Added early M15 CHOCHs from the minutes after the last closed M15 candle (`detect-early-quarter-chochs.js`), computed whenever the M15 chart is read and shown after the M15 candles.
 - Detection now starts in both directions; before, it always started bearish and found no M15 CHOCH in a falling market.

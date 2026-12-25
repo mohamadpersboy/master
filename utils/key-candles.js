@@ -11,10 +11,26 @@ export const KEY_CANDLE_ROLES = [
   { key: "base", label: "Base", color: "#1c5cab" },
 ].map((role) => ({ label: role.key, ...role }));
 
+/** The same for the candles of a BOS. */
+export const BOS_CANDLE_ROLES = [
+  { key: "close", label: "Close", color: "#2cc4b8" },
+  { key: "update", label: "Update", color: "#f59e0b" },
+  { key: "open", label: "Open", color: "#1c5cab" },
+  { key: "min", label: "Min", color: "#9b7bea" },
+  { key: "max", label: "Max", color: "#9b7bea" },
+];
+
+const LEVEL_ROLES = ["open", "update", "close"];
+
 /** Labels sit on the side of the price the role is about: a high or a low. */
 function sideOf(roleKey, structureType) {
   if (roleKey === "bullishCh" || roleKey === "max") return "above";
   if (roleKey === "bearishCh" || roleKey === "min") return "below";
+
+  // A bearish BOS breaks a low and a bullish one a high.
+  if (LEVEL_ROLES.includes(roleKey)) {
+    return structureType === "bearish" ? "below" : "above";
+  }
 
   // Base is a high in a bearish structure and a low in a bullish one, and
   // Break is the candle that passes it.
@@ -25,10 +41,10 @@ function sideOf(roleKey, structureType) {
  * Group the roles of all structures by candle time. A confirmed role always
  * wins over a temporary one on the same candle.
  */
-export function collectKeyCandles(structures) {
+export function collectKeyCandles(structures, allRoles = KEY_CANDLE_ROLES) {
   const keyCandles = new Map();
 
-  for (const [priority, { key, label, color }] of KEY_CANDLE_ROLES.entries()) {
+  for (const [priority, { key, label, color }] of allRoles.entries()) {
     for (const structure of structures) {
       const candle = structure.candles[key];
       if (!candle) continue;

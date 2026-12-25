@@ -194,10 +194,17 @@ export default function CandleChart({
       .map((one) => ({
         from: toChartTime(one.from.time),
         to: toChartTime(one.candles.close.time),
+        // Where the level stood before a wick moved it.
+        origin: {
+          time: toChartTime(one.candles.open.time),
+          price: one.candles.open.price,
+        },
         price: one.price,
         color: colorOf(one),
         text: "BOS",
         dashed: false,
+        // The 50% belongs to one move, so it is drawn for one BOS at a time.
+        percents50: selectedBosId === null ? null : one.percents50,
       }));
     // The current levels run on until a candle closes beyond them.
     const openLines =
