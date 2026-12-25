@@ -15,6 +15,8 @@ const fakeModel = vi.hoisted(() => async () => {
   return { default: createFakeModel() };
 });
 
+vi.mock("@/models/config.model", fakeModel);
+vi.mock("@/models/five-second-candle.model", fakeModel);
 vi.mock("@/models/fifteen-minute-candle.model", fakeModel);
 vi.mock("@/models/minute-candle.model", fakeModel);
 vi.mock("@/models/quarter-choch.model", fakeModel);

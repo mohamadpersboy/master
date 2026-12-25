@@ -5,6 +5,7 @@ import MinuteChoch from "@/models/minute-choch.model";
 import QuarterChoch from "@/models/quarter-choch.model";
 import TempMinuteChoch from "@/models/temp-minute-choch.model";
 import TempQuarterChoch from "@/models/temp-quarter-choch.model";
+import { createStoredCandles } from "@/services/chochs/candle-source";
 import { TIMEFRAME_SECONDS } from "@/utils/timeframes";
 
 /**
@@ -15,6 +16,7 @@ import { TIMEFRAME_SECONDS } from "@/utils/timeframes";
 export const MINUTE = {
   seconds: TIMEFRAME_SECONDS.minute,
   CandleModel: MinuteCandle,
+  source: createStoredCandles(MinuteCandle),
   // Only the latest closed M1 candle has five-second candles.
   DetailCandleModel: FiveSecondCandle,
   ChochModel: MinuteChoch,
@@ -26,6 +28,7 @@ export const MINUTE = {
 export const QUARTER = {
   seconds: TIMEFRAME_SECONDS.quarter,
   CandleModel: FifteenMinuteCandle,
+  source: createStoredCandles(FifteenMinuteCandle),
   // M1 history is stored, so every M15 candle has its one-minute candles.
   DetailCandleModel: MinuteCandle,
   ChochModel: QuarterChoch,

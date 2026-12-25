@@ -5,6 +5,7 @@ const TEMPORARY_NAMES = { primary: "Primary", secondary: "Secondary" };
 export default function ChochSidebar({
   title,
   chochs,
+  early,
   temporary,
   selectedId,
   onSelect,
@@ -43,6 +44,19 @@ export default function ChochSidebar({
                   key={structure.id}
                   structure={structure}
                   name={TEMPORARY_NAMES[structure.id]}
+                  selected={structure.id === selectedId}
+                  onSelect={onSelect}
+                />
+              ))}
+            </Section>
+          )}
+          {early.length > 0 && (
+            <Section title="زودهنگام، تا بسته شدن کندل ۱۵ دقیقه">
+              {early.map((structure) => (
+                <StructureButton
+                  key={structure.id}
+                  structure={structure}
+                  name="M1"
                   selected={structure.id === selectedId}
                   onSelect={onSelect}
                 />

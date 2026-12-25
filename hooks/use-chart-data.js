@@ -24,7 +24,8 @@ async function fetchStructures(timeframe) {
   const { data } = await axios.get("/api/chart/chochs", {
     params: { timeframe },
   });
-  return { chochs: data.chochs, temporary: data.temporary };
+  const { chochs, early, temporary, minutes } = data;
+  return { chochs, early, temporary, minutes };
 }
 
 /**
@@ -36,7 +37,9 @@ export default function useChartData(timeframe) {
   const [data, setData] = useState({
     candles: [],
     chochs: [],
+    early: [],
     temporary: [],
+    minutes: [],
   });
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState(null);

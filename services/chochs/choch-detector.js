@@ -22,9 +22,24 @@ export async function detectChoChs(timeframe, fromIndex = 0) {
     .sort({ index: 1 })
     .lean();
 
+  const lastChoch = await ChochModel.findOne().sort({ index: -1 }).lean();
+
+  return followCandles(timeframe, candles, { primary, secondary }, lastChoch);
+}
+
+/**
+ * Take the structures through the candles, oldest first, and return the CHOCHs
+ * found. The structures are changed and saved on the way.
+ */
+export async function followCandles(
+  timeframe,
+  candles,
+  { primary, secondary },
+  previousChoch
+) {
   // Special CHOCH compares with the latest CHOCH. Those found in this run are
   // persisted only after it ends, so the latest one is tracked here.
-  let lastChoch = await ChochModel.findOne().sort({ index: -1 }).lean();
+  let lastChoch = previousChoch;
 
   // Nothing tells the direction before the first CHOCH, and Special CHOCH needs
   // an earlier one. Following only one direction could wait forever for a Break,
@@ -84,7 +99,7 @@ export async function detectChoChs(timeframe, fromIndex = 0) {
 //                       GET OR CREATE TEMP CHOCH                        //
 //=======================================================================//
 
-const EMPTY_STRUCTURE = {
+export const EMPTY_STRUCTURE = {
   base: null,
   break: null,
   min: null,
@@ -132,7 +147,7 @@ async function chochDetector(
     throw new Error("Primary or Secondary CHOCH data not found.");
   }
 
-  const { CandleModel } = timeframe;
+  const { source } = timeframe;
 
   if (candle.index < 1) {
     return null;
@@ -140,8 +155,7 @@ async function chochDetector(
 
   // Within a run the previous candle is already loaded; only the first needs a read.
   const previousCandle =
-    knownPreviousCandle ??
-    (await CandleModel.findOne({ index: candle.index - 1 }).lean());
+    knownPreviousCandle ?? (await source.at(candle.index - 1));
 
   // The candle that completed the last CHOCH cannot also be the next Base.
   const canPreviousBeBase =
@@ -169,7 +183,7 @@ async function chochDetector(
     !(primary.base !== null && candle.high > primary.base.high)
   ) {
     const specialChoch = await createBearishSpecialChoch(
-      CandleModel,
+      source,
       candle,
       primary,
       lastChoch
@@ -196,8 +210,7 @@ async function chochDetector(
     }
 
     if (primary.break !== null) {
-      const minLowCandle = await findMinCandle(
-        CandleModel,
+      const minLowCandle = await source.lowestBetween(
         primary.base.index,
         primary.break.index
       );
@@ -270,8 +283,7 @@ async function chochDetector(
       }
 
       if (secondary.break !== null) {
-        const minLowCandle = await findMinCandle(
-          CandleModel,
+        const minLowCandle = await source.lowestBetween(
           secondary.base.index,
           secondary.break.index
         );
@@ -340,8 +352,7 @@ async function chochDetector(
       primary.min.low > candle.low
     ) {
       primary.bearishCh = candle;
-      primary.max = await findMaxCandle(
-        CandleModel,
+      primary.max = await source.highestBetween(
         primary.break.index,
         candle.index
       );
@@ -378,7 +389,7 @@ async function chochDetector(
     !(primary.base !== null && candle.low < primary.base.low)
   ) {
     const specialChoch = await createBullishSpecialChoch(
-      CandleModel,
+      source,
       candle,
       primary,
       lastChoch
@@ -405,8 +416,7 @@ async function chochDetector(
     }
 
     if (primary.break !== null) {
-      const maxHighCandle = await findMaxCandle(
-        CandleModel,
+      const maxHighCandle = await source.highestBetween(
         primary.base.index,
         primary.break.index
       );
@@ -479,8 +489,7 @@ async function chochDetector(
       }
 
       if (secondary.break !== null) {
-        const maxHighCandle = await findMaxCandle(
-          CandleModel,
+        const maxHighCandle = await source.highestBetween(
           secondary.base.index,
           secondary.break.index
         );
@@ -549,8 +558,7 @@ async function chochDetector(
       primary.max.high < candle.high
     ) {
       primary.bullishCh = candle;
-      primary.min = await findMinCandle(
-        CandleModel,
+      primary.min = await source.lowestBetween(
         primary.break.index,
         candle.index
       );
@@ -630,37 +638,11 @@ async function findDetailCandles({ DetailCandleModel, seconds }, candle) {
 }
 
 //=======================================================================//
-//                           FIND MIN / MAX CANDLE                      //
-//=======================================================================//
-
-async function findMinCandle(CandleModel, fromIndex, toIndex) {
-  return CandleModel.findOne({
-    index: {
-      $gt: fromIndex,
-      $lt: toIndex,
-    },
-  })
-    .sort({ low: 1, index: 1 })
-    .lean();
-}
-
-async function findMaxCandle(CandleModel, fromIndex, toIndex) {
-  return CandleModel.findOne({
-    index: {
-      $gt: fromIndex,
-      $lt: toIndex,
-    },
-  })
-    .sort({ high: -1, index: 1 })
-    .lean();
-}
-
-//=======================================================================//
 //                     CREATE BEARISH / BULLISH SPECIAL CHOCH           //
 //=======================================================================//
 
 async function createBearishSpecialChoch(
-  CandleModel,
+  source,
   candle,
   primary,
   lastChoch
@@ -673,8 +655,7 @@ async function createBearishSpecialChoch(
     return null;
   }
 
-  const maxHighCandle = await findMaxCandle(
-    CandleModel,
+  const maxHighCandle = await source.highestBetween(
     lastChoch.bullishCh.index,
     candle.index
   );
@@ -696,7 +677,7 @@ async function createBearishSpecialChoch(
 }
 
 async function createBullishSpecialChoch(
-  CandleModel,
+  source,
   candle,
   primary,
   lastChoch
@@ -709,8 +690,7 @@ async function createBullishSpecialChoch(
     return null;
   }
 
-  const minLowCandle = await findMinCandle(
-    CandleModel,
+  const minLowCandle = await source.lowestBetween(
     lastChoch.bearishCh.index,
     candle.index
   );
