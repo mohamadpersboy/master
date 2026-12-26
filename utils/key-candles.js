@@ -18,6 +18,7 @@ export const BOS_CANDLE_ROLES = [
   { key: "open", label: "Open", color: "#1c5cab" },
   { key: "min", label: "Min", color: "#9b7bea" },
   { key: "max", label: "Max", color: "#9b7bea" },
+  { key: "start", label: "Start", color: "#64748b" },
 ];
 
 const LEVEL_ROLES = ["open", "update", "close"];
@@ -32,6 +33,7 @@ function sideOf(roleKey, structureType) {
     return structureType === "bearish" ? "below" : "above";
   }
 
+  // The move to a level starts on the other side: a high for a bearish BOS.
   // Base is a high in a bearish structure and a low in a bullish one, and
   // Break is the candle that passes it.
   return structureType === "bearish" ? "above" : "below";

@@ -16,7 +16,9 @@ const bosSchema = new Schema(
     // The level's candle and the far end of the move that broke it.
     min: candle,
     max: candle,
+    // The middle of the move from "start" to the level.
     percents50: { type: Number, default: null },
+    start: candle,
     standard: { type: Boolean, required: true },
     return: { type: Boolean, required: true },
     isMatched: { type: Boolean, required: true },

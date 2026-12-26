@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 import { filterBos, sortBos } from "@/utils/bos-table";
+import { createCandlePlacer, placeBos } from "@/utils/place-on-candles";
 import { BOS_CANDLE_ROLES, collectKeyCandles, describeRoles } from "@/utils/key-candles";
 
 const at = (index, price) => ({ index, time: 1_766_600_100 + index * 60, price });
@@ -55,4 +56,24 @@ it("names the candles of a BOS on the side of its level", () => {
   expect(describeRoles(roles)).toBe("Open + Min");
   expect(roles[0].side).toBe("below");
   expect(keyCandles.get(at(115).time)[0]).toMatchObject({ key: "max", side: "above" });
+});
+
+it("puts a one-minute BOS on the M15 candles it lies in", () => {
+  const quarter = 1_766_600_100; // Starts an M15 candle.
+  const last = quarter + 900;
+  const place = createCandlePlacer(900, last);
+  const point = (time) => ({ index: 1, time, price: 1.17 });
+  const placed = placeBos(
+    {
+      from: point(quarter + 840),
+      candles: { open: point(quarter + 60), close: point(last + 960) },
+    },
+    place
+  );
+
+  expect(placed.from).toEqual(point(quarter));
+  expect(placed.candles.open.time).toBe(quarter);
+  // After the last M15 candle, the chart shows the minutes themselves.
+  expect(placed.candles.close.time).toBe(last + 960);
+  expect(createCandlePlacer(60, last)(quarter + 60)).toBe(quarter + 60);
 });

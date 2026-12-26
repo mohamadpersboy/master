@@ -93,6 +93,8 @@ export default function CandleChart({
         horzLines: { color: "#f1f5f9" },
       },
       crosshair: { mode: CrosshairMode.Normal },
+      // A vertical swipe scrolls the page to the table below the chart.
+      handleScroll: { vertTouchDrag: false },
       rightPriceScale: {
         borderColor: "#e2e8f0",
         // Room for the labels above and below the candles.
@@ -119,6 +121,12 @@ export default function CandleChart({
       wickUpColor: UP_COLOR,
       wickDownColor: DOWN_COLOR,
       // These would take the fill of the last candle, which is white.
+      priceFormat: {
+        type: "custom",
+        // Currency pairs differ in the fifth decimal.
+        minMove: 0.00001,
+        formatter: (price) => price.toFixed(price < 100 ? 5 : 2),
+      },
       lastValueVisible: false,
       priceLineVisible: false,
     });
@@ -205,6 +213,10 @@ export default function CandleChart({
         dashed: false,
         // The 50% belongs to one move, so it is drawn for one BOS at a time.
         percents50: selectedBosId === null ? null : one.percents50,
+        start: one.candles.start && {
+          time: toChartTime(one.candles.start.time),
+          price: one.candles.start.price,
+        },
       }));
     // The current levels run on until a candle closes beyond them.
     const openLines =

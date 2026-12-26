@@ -23,11 +23,11 @@ async function fetchCandles(params) {
 async function fetchStructures(timeframe) {
   const [{ data }, bosResponse] = await Promise.all([
     axios.get("/api/chart/chochs", { params: { timeframe } }),
-    // BOSs exist on M1 only.
-    timeframe === "minute" ? axios.get("/api/chart/bos") : null,
+    // BOSs are found on M1 and shown on every chart.
+    axios.get("/api/chart/bos"),
   ]);
   const { chochs, early, temporary, minutes } = data;
-  const { bos, levels } = bosResponse?.data ?? { bos: [], levels: [] };
+  const { bos, levels } = bosResponse.data;
   return { chochs, early, temporary, minutes, bos, levels };
 }
 

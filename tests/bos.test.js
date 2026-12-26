@@ -125,7 +125,9 @@ describe.each(["bearish", "bullish"])("%s", (type) => {
     ]);
     expect(result.bos[1]).toMatchObject({
       standard: true,
+      // Between the high at 4 (100) and the low at 6 (78).
       percents50: bearish ? 89 : 111,
+      start: { index: 4 },
     });
   });
 
@@ -147,6 +149,7 @@ describe.each(["bearish", "bullish"])("%s", (type) => {
       open: { index: 6 },
       standard: false,
       percents50: null,
+      start: null,
     });
     // Price reaches the 50% before the break.
     expect(run([...rows, [90, 80, 81], [82, 76, 77]], { later }).bos[1]).toMatchObject({

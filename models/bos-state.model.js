@@ -8,6 +8,7 @@ const levelSchema = new Schema(
     update: { type: embeddedCandleSchema, default: null },
     standard: { type: Boolean, required: true },
     percents50: { type: Number, default: null },
+    start: { type: embeddedCandleSchema, default: null },
   },
   { _id: false }
 );
