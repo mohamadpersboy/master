@@ -1,4 +1,5 @@
 const FONT_SIZE = 10;
+const FVG_COLOR = "#0284c7";
 // Below this length there is no room for the text.
 const MIN_LENGTH_FOR_TEXT = 34;
 
@@ -8,6 +9,7 @@ const MIN_LENGTH_FOR_TEXT = 34;
  * moved the level, the part before it is dashed at the original price. With
  * percents50, the move that made the level is drawn from its start to the level,
  * its middle is dotted, and the area between the middle and the level is tinted.
+ * An FVG is a box from its middle candle to the end of the line.
  */
 export default class BosLines {
   #lines = [];
@@ -31,9 +33,10 @@ export default class BosLines {
   }
 
   /**
-   * lines: [{ from, to, price, color, text, dashed, origin, start, percents50 }]
+   * lines: [{ from, to, price, color, text, dashed, origin, start, percents50, fvg }]
    * to null: the right edge. origin and start: { time, price } of the original
-   * level and of the move that made it.
+   * level and of the move that made it. fvg: { time, high,
+   * low, named }; named: write its name also when the box is short.
    */
   setLines(lines) {
     this.#lines = lines;
@@ -91,6 +94,8 @@ export default class BosLines {
       const half =
         percents50 == null ? null : this.#series.priceToCoordinate(percents50);
 
+      if (line.fvg) this.#drawFvg(context, line.fvg, end);
+
       context.strokeStyle = context.fillStyle = color;
 
       if (half !== null) {
@@ -147,5 +152,25 @@ export default class BosLines {
     }
 
     context.setLineDash([]);
+  }
+
+  #drawFvg(context, { time, high, low, named }, end) {
+    const timeScale = this.#chart.timeScale();
+    // Whole candles, so the box is visible when it lies inside a single one.
+    const halfBar = timeScale.options().barSpacing / 2;
+    const left = (timeScale.timeToCoordinate(time) ?? 0) - halfBar;
+    const top = this.#series.priceToCoordinate(high);
+    const width = end + halfBar - left;
+    const height = this.#series.priceToCoordinate(low) - top;
+
+    context.strokeStyle = context.fillStyle = FVG_COLOR;
+    context.setLineDash([]);
+    context.globalAlpha = 0.2;
+    context.fillRect(left, top, width, height);
+    context.globalAlpha = 1;
+    context.strokeRect(left, top, width, height);
+    if (named || width >= MIN_LENGTH_FOR_TEXT) {
+      context.fillText("FVG", left + width / 2, top - 2);
+    }
   }
 }

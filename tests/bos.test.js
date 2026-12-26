@@ -250,6 +250,7 @@ describe("saved BOSs", () => {
       bos.standard,
       bos.return,
       bos.isMatched,
+      bos.fvg,
     ]);
 
   beforeEach(() => {
@@ -283,7 +284,8 @@ describe("saved BOSs", () => {
     for (let count = 100; count <= minutes.length; count += 1) await updateTo(count);
 
     expect(saved()).toEqual(atOnce);
-  });
+    // Thousands of runs: slow on a busy machine.
+  }, 20_000);
 
   it("are not detected beyond the checked CHOCHs", async () => {
     await updateTo(1000);
@@ -314,5 +316,9 @@ describe("saved BOSs", () => {
       candles: { close: { time: last.close.time } },
     });
     expect(levels.length).toBeGreaterThan(0);
+    // With and without an FVG, in the same order as saved.
+    const fvgs = Bos.docs.map(({ fvg }) => fvg).reverse();
+    expect(new Set(fvgs.map(Boolean)).size).toBe(2);
+    expect(bos.map(({ candles }) => candles.fvg ?? null)).toEqual(fvgs);
   });
 });

@@ -25,6 +25,7 @@ const TIMEFRAMES = [
 const LAYERS = [
   { name: "choch", label: "CHOCH" },
   { name: "bos", label: "BOS" },
+  { name: "fvg", label: "FVG" },
 ];
 const NO_KEY_CANDLES = new Map();
 const NO_BOS = [];
@@ -279,6 +280,7 @@ function TimeframeDashboard({ timeframe, onTimeframeChange }) {
                 selectedId={selected?.id ?? null}
                 bos={isShown("bos") ? placedBos : NO_BOS}
                 levels={isShown("bos") ? placedLevels : NO_BOS}
+                showFvg={!hiddenLayers.includes("fvg")}
                 selectedBosId={selectedBos?.id ?? null}
                 focus={focus}
                 onNeedOlder={loadOlder}

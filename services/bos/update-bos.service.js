@@ -30,12 +30,13 @@ export default async function updateBos() {
   // Candles whose CHOCHs are not detected yet have to wait.
   const toIndex = config?.lastMinuteChochCheckIndex ?? 0;
 
-  // Moves are measured from the levels, which are older than the new candles.
+  // Moves are measured from the levels, which are older than the new candles,
+  // and FVGs from the candle before them.
   const firstIndex = Math.min(
     fromIndex + 1,
     ...[state?.bearish, state?.bullish]
       .filter(Boolean)
-      .map((level) => level.open.index)
+      .map((level) => level.open.index - 1)
   );
   const candles =
     toIndex > fromIndex
