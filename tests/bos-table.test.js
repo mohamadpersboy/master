@@ -36,6 +36,15 @@ it("searches every column, with any digits", () => {
   expect(find({ query: "nothing" })).toEqual([]);
 });
 
+it("searches and sorts by the FVG", () => {
+  const fvg = { index: 296, time: at(296).time, high: 1.1744, low: 1.1742 };
+  const rows = [ROWS[0], { ...ROWS[2], candles: { ...ROWS[2].candles, fvg } }];
+
+  expect(filterBos(rows, { query: "1.1742" })).toEqual([rows[1]]);
+  expect(filterBos(rows, { query: "fvg" })).toEqual([rows[1]]);
+  expect(sortBos(rows, { key: "fvgLow", descending: false })[0]).toBe(rows[1]);
+});
+
 it("filters by column values, false included", () => {
   expect(find({ filters: { standard: true, return: false } })).toEqual([120]);
   expect(find({ filters: { standard: false }, query: "1205" })).toEqual([1205]);

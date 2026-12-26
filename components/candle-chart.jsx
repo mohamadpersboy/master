@@ -42,6 +42,7 @@ export default function CandleChart({
   selectedId,
   bos,
   levels,
+  showFvg,
   selectedBosId,
   focus,
   onNeedOlder,
@@ -217,6 +218,11 @@ export default function CandleChart({
           time: toChartTime(one.candles.start.time),
           price: one.candles.start.price,
         },
+        fvg: showFvg && one.candles.fvg && {
+          ...one.candles.fvg,
+          time: toChartTime(one.candles.fvg.time),
+          named: selectedBosId !== null,
+        },
       }));
     // The current levels run on until a candle closes beyond them.
     const openLines =
@@ -232,7 +238,7 @@ export default function CandleChart({
         : [];
 
     chartRef.current.bosLines.setLines([...lines, ...openLines]);
-  }, [bos, levels, selectedBosId]);
+  }, [bos, levels, showFvg, selectedBosId]);
 
   const showFocus = useEffectEvent(() => {
     const timeScale = chartRef.current.chart.timeScale();

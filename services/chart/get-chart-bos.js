@@ -41,6 +41,7 @@ export default async function getChartBos() {
         close: pointOf(bos.close, "close"),
         min: pointOf(bos.min, "low"),
         max: pointOf(bos.max, "high"),
+        ...(bos.fvg && { fvg: bos.fvg }),
       },
     })),
     levels: ["bearish", "bullish"]

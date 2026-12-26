@@ -18,6 +18,17 @@ export const BOS_COLUMNS = [
   { key: "min", label: "Min", value: priceOf("min") },
   { key: "max", label: "Max", value: priceOf("max") },
   { key: "percents50", label: "۵۰٪", value: (bos) => bos.percents50 },
+  { key: "fvg", label: "FVG", candle: "fvg", value: timeOf("fvg") },
+  {
+    key: "fvgHigh",
+    label: "FVG بالا",
+    value: (bos) => bos.candles.fvg?.high ?? null,
+  },
+  {
+    key: "fvgLow",
+    label: "FVG پایین",
+    value: (bos) => bos.candles.fvg?.low ?? null,
+  },
   { key: "standard", label: "Standard", value: (bos) => bos.standard },
   { key: "return", label: "Return", value: (bos) => bos.return },
   { key: "isMatched", label: "هم‌جهت ۱۵د", value: (bos) => bos.isMatched },
@@ -37,10 +48,11 @@ function toLatinDigits(text) {
 
 function searchText(bos) {
   const candles = Object.values(bos.candles).flatMap(
-    ({ index, time, price }) => [
+    ({ index, time, price, high, low }) => [
       `#${index}`,
       formatTehranTime(time),
-      formatPrice(price),
+      // An FVG has two prices.
+      ...(price === undefined ? [high, low] : [price]).map(formatPrice),
     ]
   );
 
@@ -52,6 +64,7 @@ function searchText(bos) {
     bos.standard && "standard",
     bos.return && "return",
     bos.isMatched && "هم‌جهت",
+    bos.candles.fvg && "FVG",
     ...candles,
   ]
     .filter(Boolean)
@@ -70,7 +83,7 @@ export function filterBos(rows, { query = "", filters = {} }) {
     if (wanted.some(([key, value]) => bos[key] !== value)) return false;
     if (words.length === 0) return true;
 
-    const text = searchText(bos);
+    const text = searchText(bos).toLowerCase();
     const parts = text.split(" ");
     return words.every((word) =>
       word.startsWith("#") ? parts.includes(word) : text.includes(word)
