@@ -11,6 +11,7 @@ export const BOS_COLUMNS = [
   { key: "index", label: "شماره", value: (bos) => bos.index },
   { key: "type", label: "جهت", value: (bos) => bos.type },
   { key: "price", label: "سطح", value: (bos) => bos.price },
+  { key: "start", label: "Start", candle: "start", value: timeOf("start") },
   { key: "open", label: "Open", candle: "open", value: timeOf("open") },
   { key: "update", label: "Update", candle: "update", value: timeOf("update") },
   { key: "close", label: "Close", candle: "close", value: timeOf("close") },

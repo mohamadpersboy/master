@@ -29,7 +29,7 @@ CHOCH detection on M1 and M15 candles, reviewed on the chart with the stored can
 - M15 is continued over the closed M1 candles after its last closed candle (decision, 2026-12-25): at 10:22, the minutes 10:15 to 10:21. They follow the M1 rules but start from a copy of the M15 Primary/Secondary and the last M15 CHOCH, and may form anything, including a new Base. Nothing is saved; when the next M15 candle closes, the M15 detection decides. Until then such a CHOCH is "early". A Base in the minutes is a turn between two minutes: the last M15 candle is not compared with the first minute. There is no continuation before the first M15 CHOCH, or while the detection is behind the stored candles.
 - Special CHOCH is checked on every candle until Break is found, also after Base is set. It compares with the latest CHOCH, including one found earlier in the same run, and returns an object; it does not write to the database.
 
-- BOS (`services/bos`, M1 only; rules confirmed 2026-12-25). Written for bearish; bullish is the mirror image:
+- BOS (`services/bos`, detected on M1 only; rules confirmed 2026-12-25). Written for bearish; bullish is the mirror image:
   - There is a low level and a high level. The first two CHOCHs give the first ones, and only once they are complete.
   - A close below the low level is a BOS. A wick alone moves the level to that wick (`update`).
   - After a BOS, the highest candle between the level and the break becomes the high level.
@@ -42,6 +42,9 @@ CHOCH detection on M1 and M15 candles, reviewed on the chart with the stored can
 
 ## Latest change
 
+- The BOS table is always open below the chart and the page scrolls to it, so the chart keeps its height (Mohamad, 2026-12-26). A vertical swipe on the chart scrolls the page.
+- The 50% of a BOS belongs to the move that made its level, not to the move that broke it. That move's first candle is now saved (`start`) and drawn, which raised `BOS_RULES_VERSION` to 2; the rules did not change.
+- The M15 chart shows the M1 BOSs too, on the M15 candles they lie in (Mohamad, 2026-12-26). BOSs are not detected on M15.
 - The BOSs moved from the sidebar to a table below the M1 chart: every detail, search over all columns, filters, sorting and pages of 20. The selected BOS shows its Open, Update, Close, Min and Max candles and its 50% level. A level made by a CHOCH or by the end of the move before it has none unless price reaches the 50% later; the table then shows "—".
 - Added M1 BOS detection, its API (`/api/bos/update`) and its lines on the M1 chart. Compared with trader-1.0.0: levels no longer come from future CHOCHs, are kept between runs, `standard` can be false, and `isMatched` is really compared.
 - Added early M15 CHOCHs from the minutes after the last closed M15 candle (`detect-early-quarter-chochs.js`), computed whenever the M15 chart is read and shown after the M15 candles.

@@ -31,7 +31,7 @@ const FILTERS = [
 const toPersian = (number) => number.toLocaleString("fa-IR");
 
 /** Every BOS with all its details, below the chart. */
-export default function BosTable({ bos, selectedId, onSelect, open, onToggle }) {
+export default function BosTable({ bos, selectedId, onSelect }) {
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState({});
   const [sort, setSort] = useState({ key: "index", descending: true });
@@ -66,139 +66,123 @@ export default function BosTable({ bos, selectedId, onSelect, open, onToggle }) 
   return (
     <section
       aria-label="جدول BOS"
-      className="flex shrink-0 flex-col border-t border-slate-200 bg-white lg:mx-3 lg:mb-3 lg:rounded-xl lg:border"
+      className="border-t border-slate-200 bg-white lg:mx-3 lg:mb-3 lg:rounded-xl lg:border"
     >
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        className="flex h-11 shrink-0 items-center gap-2 px-4 text-sm font-bold text-slate-900"
-      >
-        جدول BOS
+      <h2 className="flex h-11 items-center gap-2 px-4 text-sm font-bold text-slate-900">
+        جدول BOSهای یک‌دقیقه‌ای
         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
           {rows.length === bos.length
             ? toPersian(bos.length)
             : `${toPersian(rows.length)} از ${toPersian(bos.length)}`}
         </span>
-        <span className="mr-auto text-xs font-semibold text-slate-500">
-          {open ? "بستن ▼" : "باز کردن ▲"}
-        </span>
-      </button>
+      </h2>
 
-      {open && (
-        <div className="flex h-[60dvh] flex-col lg:h-80">
-          <div className="grid shrink-0 grid-cols-2 gap-2 px-3 pb-2 lg:flex">
-            <input
-              type="search"
-              aria-label="جستجو در BOSها"
-              placeholder="جستجو: شماره، قیمت، تاریخ…"
-              value={query}
-              onChange={(event) => {
-                setPage(0);
-                setQuery(event.target.value);
-              }}
-              // Below 16px, phones zoom the page in when the field is focused.
-              className="col-span-2 h-10 rounded-lg border border-slate-300 px-3 text-base lg:w-72 lg:text-sm"
-            />
-            {FILTERS.map((filter) => (
-              <select
-                key={filter.key}
-                aria-label={filter.label}
-                value={
-                  filter.key in filters
-                    ? filter.options.findIndex(
-                        ({ value }) => value === filters[filter.key]
-                      )
-                    : ""
-                }
-                onChange={(event) => changeFilter(filter, event.target.value)}
-                className={`h-9 min-w-0 rounded-lg border bg-white px-2 text-xs font-semibold lg:h-10 ${
-                  filter.key in filters
-                    ? "border-slate-900 text-slate-900"
-                    : "border-slate-300 text-slate-600"
-                }`}
-              >
-                <option value="">{filter.label}: همه</option>
-                {filter.options.map(({ label }, position) => (
-                  <option key={label} value={position}>
-                    {filter.label}: {label}
-                  </option>
-                ))}
-              </select>
-            ))}
-          </div>
-
-          {/* The key scrolls each page from its top. */}
-          <div
-            key={shownPage}
-            className="min-h-0 flex-1 overflow-auto border-y border-slate-200"
+      <div className="grid grid-cols-2 gap-2 px-3 pb-2 lg:flex">
+        <input
+          type="search"
+          aria-label="جستجو در BOSها"
+          placeholder="جستجو: شماره، قیمت، تاریخ…"
+          value={query}
+          onChange={(event) => {
+            setPage(0);
+            setQuery(event.target.value);
+          }}
+          // Below 16px, phones zoom the page in when the field is focused.
+          className="col-span-2 h-10 rounded-lg border border-slate-300 px-3 text-base lg:w-72 lg:text-sm"
+        />
+        {FILTERS.map((filter) => (
+          <select
+            key={filter.key}
+            aria-label={filter.label}
+            value={
+              filter.key in filters
+                ? filter.options.findIndex(
+                    ({ value }) => value === filters[filter.key]
+                  )
+                : ""
+            }
+            onChange={(event) => changeFilter(filter, event.target.value)}
+            className={`h-9 min-w-0 rounded-lg border bg-white px-2 text-xs font-semibold lg:h-10 ${
+              filter.key in filters
+                ? "border-slate-900 text-slate-900"
+                : "border-slate-300 text-slate-600"
+            }`}
           >
-            <table className="w-full border-separate border-spacing-0 whitespace-nowrap text-right text-xs tabular-nums">
-              <thead>
-                <tr>
-                  {BOS_COLUMNS.map(({ key, label }, position) => (
-                    <th
-                      key={key}
-                      aria-sort={
-                        sort.key !== key
-                          ? "none"
-                          : sort.descending
-                            ? "descending"
-                            : "ascending"
-                      }
-                      className={`sticky top-0 border-b border-slate-200 bg-slate-50 p-0 ${
-                        position === 0 ? "right-0 z-20" : "z-10"
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => changeSort(key)}
-                        className="h-9 w-full px-3 text-right font-semibold text-slate-600"
-                      >
-                        {label}
-                        {sort.key === key && (sort.descending ? " ↓" : " ↑")}
-                      </button>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {shownRows.map((one) => (
-                  <BosRow
-                    key={one.id}
-                    bos={one}
-                    selected={one.id === selectedId}
-                    onSelect={onSelect}
-                  />
-                ))}
-              </tbody>
-            </table>
-            {rows.length === 0 && (
-              <p className="px-4 py-6 text-center text-xs text-slate-500">
-                {bos.length === 0
-                  ? "هنوز BOSی ثبت نشده است."
-                  : "BOSی با این جستجو پیدا نشد."}
-              </p>
-            )}
-          </div>
+            <option value="">{filter.label}: همه</option>
+            {filter.options.map(({ label }, position) => (
+              <option key={label} value={position}>
+                {filter.label}: {label}
+              </option>
+            ))}
+          </select>
+        ))}
+      </div>
 
-          <div className="flex h-12 shrink-0 items-center justify-center gap-3 text-xs font-semibold text-slate-700">
-            <PageButton
-              label="قبلی"
-              disabled={shownPage === 0}
-              onClick={() => setPage(shownPage - 1)}
-            />
-            <span>
-              صفحه {toPersian(shownPage + 1)} از {toPersian(pageCount)}
-            </span>
-            <PageButton
-              label="بعدی"
-              disabled={shownPage === pageCount - 1}
-              onClick={() => setPage(shownPage + 1)}
-            />
-          </div>
-        </div>
-      )}
+      <div className="overflow-x-auto border-y border-slate-200">
+        <table className="w-full border-separate border-spacing-0 whitespace-nowrap text-right text-xs tabular-nums">
+          <thead>
+            <tr>
+              {BOS_COLUMNS.map(({ key, label }, position) => (
+                <th
+                  key={key}
+                  aria-sort={
+                    sort.key !== key
+                      ? "none"
+                      : sort.descending
+                        ? "descending"
+                        : "ascending"
+                  }
+                  className={`border-b border-slate-200 bg-slate-50 p-0 ${
+                    position === 0 ? "sticky right-0" : ""
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => changeSort(key)}
+                    className="h-9 w-full px-3 text-right font-semibold text-slate-600"
+                  >
+                    {label}
+                    {sort.key === key && (sort.descending ? " ↓" : " ↑")}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shownRows.map((one) => (
+              <BosRow
+                key={one.id}
+                bos={one}
+                selected={one.id === selectedId}
+                onSelect={onSelect}
+              />
+            ))}
+          </tbody>
+        </table>
+        {rows.length === 0 && (
+          <p className="px-4 py-6 text-center text-xs text-slate-500">
+            {bos.length === 0
+              ? "هنوز BOSی ثبت نشده است."
+              : "BOSی با این جستجو پیدا نشد."}
+          </p>
+        )}
+      </div>
+
+      <div className="flex h-12 items-center justify-center gap-3 text-xs font-semibold text-slate-700">
+        <PageButton
+          label="قبلی"
+          disabled={shownPage === 0}
+          onClick={() => setPage(shownPage - 1)}
+        />
+        <span>
+          صفحه {toPersian(shownPage + 1)} از {toPersian(pageCount)}
+        </span>
+        <PageButton
+          label="بعدی"
+          disabled={shownPage === pageCount - 1}
+          onClick={() => setPage(shownPage + 1)}
+        />
+      </div>
     </section>
   );
 }

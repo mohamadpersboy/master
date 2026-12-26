@@ -2,6 +2,7 @@ import Bos from "@/models/bos.model";
 import BosState from "@/models/bos-state.model";
 
 const PRICES = { bearish: "low", bullish: "high" };
+const OPPOSITE_PRICES = { bearish: "high", bullish: "low" };
 
 const pointOf = (candle, price) => ({
   index: candle.index,
@@ -32,6 +33,9 @@ export default async function getChartBos() {
       isMatched: bos.isMatched,
       percents50: bos.percents50 ?? null,
       candles: {
+        ...(bos.start && {
+          start: pointOf(bos.start, OPPOSITE_PRICES[bos.type]),
+        }),
         open: pointOf(bos.open, PRICES[bos.type]),
         ...(bos.update && { update: pointOf(bos.update, PRICES[bos.type]) }),
         close: pointOf(bos.close, "close"),
