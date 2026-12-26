@@ -1,6 +1,7 @@
 import { formatTehranTime } from "@/utils/tehran-time";
 
 const priceOf = (key) => (bos) => bos.candles[key]?.price ?? null;
+const zonePriceOf = (key, side) => (bos) => bos.candles[key]?.[side] ?? null;
 const timeOf = (key) => (bos) => bos.candles[key]?.time ?? null;
 
 /**
@@ -19,16 +20,11 @@ export const BOS_COLUMNS = [
   { key: "max", label: "Max", value: priceOf("max") },
   { key: "percents50", label: "۵۰٪", value: (bos) => bos.percents50 },
   { key: "fvg", label: "FVG", candle: "fvg", value: timeOf("fvg") },
-  {
-    key: "fvgHigh",
-    label: "FVG بالا",
-    value: (bos) => bos.candles.fvg?.high ?? null,
-  },
-  {
-    key: "fvgLow",
-    label: "FVG پایین",
-    value: (bos) => bos.candles.fvg?.low ?? null,
-  },
+  { key: "fvgHigh", label: "FVG بالا", value: zonePriceOf("fvg", "high") },
+  { key: "fvgLow", label: "FVG پایین", value: zonePriceOf("fvg", "low") },
+  { key: "ob", label: "OB", candle: "ob", value: timeOf("ob") },
+  { key: "obHigh", label: "OB بالا", value: zonePriceOf("ob", "high") },
+  { key: "obLow", label: "OB پایین", value: zonePriceOf("ob", "low") },
   { key: "standard", label: "Standard", value: (bos) => bos.standard },
   { key: "return", label: "Return", value: (bos) => bos.return },
   { key: "isMatched", label: "هم‌جهت ۱۵د", value: (bos) => bos.isMatched },
@@ -51,7 +47,7 @@ function searchText(bos) {
     ({ index, time, price, high, low }) => [
       `#${index}`,
       formatTehranTime(time),
-      // An FVG has two prices.
+      // FVGs and OBs have two prices.
       ...(price === undefined ? [high, low] : [price]).map(formatPrice),
     ]
   );
@@ -65,6 +61,7 @@ function searchText(bos) {
     bos.return && "return",
     bos.isMatched && "هم‌جهت",
     bos.candles.fvg && "FVG",
+    bos.candles.ob && "OB",
     ...candles,
   ]
     .filter(Boolean)

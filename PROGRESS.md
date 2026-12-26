@@ -2,7 +2,7 @@
 
 ## Current stage
 
-CHOCH detection on M1 and M15 candles, reviewed on the chart with the stored candles, and BOS detection on M1 candles with the FVG of each BOS, waiting for that review.
+CHOCH detection on M1 and M15 candles, reviewed on the chart with the stored candles, and BOS detection on M1 candles with the FVG and the OB of each BOS, waiting for that review.
 
 ## Confirmed decisions
 
@@ -42,11 +42,16 @@ CHOCH detection on M1 and M15 candles, reviewed on the chart with the stored can
   - The range runs from the candle before the level's candle to the candle that closed the BOS. The FVG has the direction of the BOS.
   - Bullish: the middle of three candles is rising and the low of the third is above the high of the first; the gap is between those two. Bearish is the mirror image.
   - It is used when a later candle of the range goes into the gap at all. What price does after the BOS is not looked at.
+- OB (`services/ob`; rules confirmed 2026-12-26). Each BOS has at most one: the last unused OB of the same range and M1 candles as its FVG. Written for bullish; bearish is the mirror image:
+  - Base is the falling candle with the lowest low. The first close above its high is the Break. A wick alone moves the high to break (`updated`).
+  - The zone is the whole Base candle when there was no such wick and the first FVG from the Break on, used or not, begins at or below the Base's high. Otherwise it runs from the Base's open to its low, also when there is no FVG (trader-1.0.0 saved a zone of 0 to 0 then).
+  - It is used when a candle after the Break goes into the zone at all, up to the BOS. The next OB is searched after the Break; an OB without a Break does not count.
 - The home page is a chart for checking CHOCHs by eye, with a switch between M1 and M15. Candles keep a green/red outline; key candles are filled with the colour of their most important role (CH, Break, Min/Max, Base) and labelled with all of them. Temporary structures are paler and in parentheses; only the current ones exist in the database.
 - The chart reads candles in pages (`/api/chart/candles`) and all CHOCHs at once (`/api/chart/chochs`), and shows times in Tehran time. Its button runs the CHOCH update of both timeframes, and also the candle update when that is switched on, until the scheduled runner exists.
 
 ## Latest change
 
+- Each BOS now has its last unused OB, drawn as a brown box from its Base to the BOS and listed in the table, with its own button on the chart. `BOS_RULES_VERSION` is 4, so the next detection finds the BOSs again.
 - Each BOS now has its last unused FVG, drawn as a blue box from its middle candle to the BOS and listed in the table; a button on the chart hides the boxes. `BOS_RULES_VERSION` is 3, so the next detection finds the BOSs again.
 - The BOS table is always open below the chart and the page scrolls to it, so the chart keeps its height (Mohamad, 2026-12-26). A vertical swipe on the chart scrolls the page.
 - The 50% of a BOS belongs to the move that made its level, not to the move that broke it. That move's first candle is now saved (`start`) and drawn, which raised `BOS_RULES_VERSION` to 2; the rules did not change.

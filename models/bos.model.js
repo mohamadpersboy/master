@@ -4,8 +4,9 @@ import embeddedCandleSchema from "./embedded-candle.schema";
 
 const candle = { type: embeddedCandleSchema, default: null };
 
-// The gap; index and time are those of the middle one of its three candles.
-const fvgSchema = new Schema(
+// A price range that starts at a candle: the middle one of the three of an FVG,
+// or the Base of an OB.
+const zoneSchema = new Schema(
   {
     index: { type: Number, required: true },
     time: { type: Number, required: true },
@@ -33,8 +34,9 @@ const bosSchema = new Schema(
     standard: { type: Boolean, required: true },
     return: { type: Boolean, required: true },
     isMatched: { type: Boolean, required: true },
-    // The last FVG of the BOS that price had not come back into at the close.
-    fvg: { type: fvgSchema, default: null },
+    // The last ones that price had not come back into when the BOS closed.
+    fvg: { type: zoneSchema, default: null },
+    ob: { type: zoneSchema, default: null },
   },
   { timestamps: true }
 );
