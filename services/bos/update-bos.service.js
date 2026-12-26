@@ -31,7 +31,7 @@ export default async function updateBos() {
   const toIndex = config?.lastMinuteChochCheckIndex ?? 0;
 
   // Moves are measured from the levels, which are older than the new candles,
-  // and FVGs from the candle before them.
+  // and FVGs and OBs from the candle before them.
   const firstIndex = Math.min(
     fromIndex + 1,
     ...[state?.bearish, state?.bullish]

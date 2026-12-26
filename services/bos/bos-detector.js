@@ -1,11 +1,12 @@
 import findLastUnusedFvg from "@/services/fvg/find-fvg";
+import findLastUnusedOb from "@/services/ob/find-ob";
 import { TIMEFRAME_SECONDS } from "@/utils/timeframes";
 
 /**
  * Raise this when a rule or a saved field changes. The BOSs saved with an older version are then
  * deleted and detected again from the first candle.
  */
-export const BOS_RULES_VERSION = 3;
+export const BOS_RULES_VERSION = 4;
 
 /**
  * A bearish BOS breaks a low and a bullish one a high; everything else is the
@@ -189,9 +190,14 @@ function createBos(level, type, candles, position, previousBos) {
   const { opposite, extreme } = SIDES[type];
   const close = candles[position];
   const isReturn = previousBos?.type === opposite;
-  const openPosition = candles.findIndex(
-    ({ index }) => index === level.open.index
-  );
+  // FVGs and OBs are searched from the candle before the level's candle.
+  const range = [
+    Math.max(
+      candles.findIndex(({ index }) => index === level.open.index) - 1,
+      0
+    ),
+    position,
+  ];
 
   return {
     index: close.index,
@@ -212,12 +218,8 @@ function createBos(level, type, candles, position, previousBos) {
       level.standard ||
       (isReturn && (previousBos.standard || previousBos.return)),
     return: isReturn,
-    fvg: findLastUnusedFvg(
-      type,
-      candles,
-      Math.max(openPosition - 1, 0),
-      position
-    ),
+    fvg: findLastUnusedFvg(type, candles, ...range),
+    ob: findLastUnusedOb(type, candles, ...range),
   };
 }
 

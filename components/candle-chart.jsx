@@ -34,6 +34,11 @@ const fromChartTime = (time) => time - TEHRAN_OFFSET_SECONDS;
 const describeIndex = ({ index, minute }) =>
   minute ? `${index} (M1)` : index;
 
+const ZONES = [
+  { key: "fvg", name: "FVG", color: "#0284c7" },
+  { key: "ob", name: "OB", color: "#b45309" },
+];
+
 const isRising = (candle) => candle.close >= candle.open;
 
 export default function CandleChart({
@@ -43,6 +48,7 @@ export default function CandleChart({
   bos,
   levels,
   showFvg,
+  showOb,
   selectedBosId,
   focus,
   onNeedOlder,
@@ -197,6 +203,7 @@ export default function CandleChart({
   }, [candles, keyCandles, selectedId]);
 
   useEffect(() => {
+    const shownZones = { fvg: showFvg, ob: showOb };
     const colorOf = ({ type }) => (type === "bullish" ? UP_COLOR : DOWN_COLOR);
     const lines = bos
       .filter(({ id }) => selectedBosId === null || id === selectedBosId)
@@ -218,11 +225,19 @@ export default function CandleChart({
           time: toChartTime(one.candles.start.time),
           price: one.candles.start.price,
         },
-        fvg: showFvg && one.candles.fvg && {
-          ...one.candles.fvg,
-          time: toChartTime(one.candles.fvg.time),
+        zones: ZONES.filter(
+          ({ key }) => one.candles[key] && shownZones[key]
+        ).map(({ key, name, color }, _position, shown) => ({
+          ...one.candles[key],
+          time: toChartTime(one.candles[key].time),
+          name,
+          color,
           named: selectedBosId !== null,
-        },
+          // The names go outwards, off the other box.
+          nameBelow: shown.some(
+            (other) => one.candles[other.key].high > one.candles[key].high
+          ),
+        })),
       }));
     // The current levels run on until a candle closes beyond them.
     const openLines =
@@ -238,7 +253,7 @@ export default function CandleChart({
         : [];
 
     chartRef.current.bosLines.setLines([...lines, ...openLines]);
-  }, [bos, levels, showFvg, selectedBosId]);
+  }, [bos, levels, showFvg, showOb, selectedBosId]);
 
   const showFocus = useEffectEvent(() => {
     const timeScale = chartRef.current.chart.timeScale();

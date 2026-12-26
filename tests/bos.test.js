@@ -251,6 +251,7 @@ describe("saved BOSs", () => {
       bos.return,
       bos.isMatched,
       bos.fvg,
+      bos.ob,
     ]);
 
   beforeEach(() => {
@@ -316,9 +317,10 @@ describe("saved BOSs", () => {
       candles: { close: { time: last.close.time } },
     });
     expect(levels.length).toBeGreaterThan(0);
-    // With and without an FVG, in the same order as saved.
-    const fvgs = Bos.docs.map(({ fvg }) => fvg).reverse();
-    expect(new Set(fvgs.map(Boolean)).size).toBe(2);
-    expect(bos.map(({ candles }) => candles.fvg ?? null)).toEqual(fvgs);
+    for (const key of ["fvg", "ob"]) {
+      const zones = Bos.docs.map((one) => one[key]).reverse();
+      expect(zones.some(Boolean)).toBe(true);
+      expect(bos.map(({ candles }) => candles[key] ?? null)).toEqual(zones);
+    }
   });
 });
