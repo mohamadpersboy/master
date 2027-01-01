@@ -13,8 +13,9 @@ CHOCH detection on M1 and M15 candles, reviewed on the chart with the stored can
 - `chochDetector` returns detected CHOCH objects; it does not persist final CHOCH records. The API route persists returned records.
 - Primary, Secondary, and Special CHOCH detection use the approved rules from the project conversation.
 - Bearish and Bullish flows are mirrored: Base/Break/Min/Max and CH event detection use High/Low inversions. Base pivots are strict: previous High > current High for Bearish; previous Low < current Low for Bullish.
-- The candle that completes a CHOCH is never the next Base: the search starts from the candle after it (decision, 2026-12-25). In the same way, Secondary is followed only once Primary has Base, Break and Min/Max, and its Base must come after the Primary Break. One candle has one role, except Break, which can also be Min/Max or the CH.
-- Min/Max selection uses the strict index range: `base.index < candle.index < break.index`.
+- The candle that completes a CHOCH is never the next Base: the search starts from the candle after it (decision, 2026-12-25). In the same way, Secondary is followed only once Primary has Base, Break and Min/Max, and its Base must come after the Primary Break. One candle has one role, except Break and Min/Max: Break can also be Min/Max or the CH, and a CH can also be the Min/Max of the next Special CHOCH (decision, 2027-01-01).
+- The Min/Max between Base and Break uses the strict index range `base.index < candle.index < break.index`.
+- The Min/Max after Break is searched from the Break candle itself up to the candle before the CH, and that of a Special CHOCH from the last CH candle itself (decision, 2027-01-01). When Break is also the CH, it is that Min/Max too.
 - Bearish `breakMin` is checked when `break.low < min.low`; Bullish `breakMax` is checked when `break.high > max.high`.
 - The 12 five-second candles belong to the latest closed M1 candle and are passed only for it; earlier M1 candles receive an empty array, because Faraz does not return old five-second candles.
 - Faraz returns every candle from `from` until now, so five-second candles are requested with `from` set to the opening time of the latest closed minute, and only the candles inside that minute are kept. The detector matches them to the M1 candle by time and never fetches.
@@ -51,6 +52,7 @@ CHOCH detection on M1 and M15 candles, reviewed on the chart with the stored can
 
 ## Latest change
 
+- The Min/Max after a Break or CH can now be that candle itself. Before, a Special CHOCH on the candle right after a CH was made one candle late, and a CHOCH right after its Break had no Min/Max. `CHOCH_RULES_VERSION` is 2, so the next update detects all CHOCHs and BOSs again.
 - Each BOS now has its last unused OB, drawn as a brown box from its Base to the BOS and listed in the table, with its own button on the chart. `BOS_RULES_VERSION` is 4, so the next detection finds the BOSs again.
 - Each BOS now has its last unused FVG, drawn as a blue box from its middle candle to the BOS and listed in the table; a button on the chart hides the boxes. `BOS_RULES_VERSION` is 3, so the next detection finds the BOSs again.
 - The BOS table is always open below the chart and the page scrolls to it, so the chart keeps its height (Mohamad, 2026-12-26). A vertical swipe on the chart scrolls the page.

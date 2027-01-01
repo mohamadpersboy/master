@@ -218,6 +218,8 @@ describe.each([
     expect(chochs).toHaveLength(1);
     expect(chochs[0]).toMatchObject({ type, index: 4 });
     expect(chochs[0][extreme].index).toBe(3);
+    // Break is also the CH, so it is the only candle the other side can have.
+    expect(chochs[0][extreme === "min" ? "max" : "min"].index).toBe(4);
     expect(primary().type).toBe(nextType);
   }
 

@@ -6,7 +6,7 @@
  * Raise this when a rule changes. The CHOCHs saved with an older version are
  * then deleted and detected again from the first candle.
  */
-export const CHOCH_RULES_VERSION = 1;
+export const CHOCH_RULES_VERSION = 2;
 
 /**
  * Detect the CHOCHs of every candle after fromIndex. The rules are the same in
@@ -230,6 +230,7 @@ async function chochDetector(
             } else if (breakOrder === "break-first") {
               primary.min = minLowCandle;
               primary.bearishCh = primary.break;
+              primary.max = primary.break;
             }
           } else {
             primary.min = minLowCandle;
@@ -303,6 +304,7 @@ async function chochDetector(
               } else if (breakOrder === "break-first") {
                 secondary.min = minLowCandle;
                 secondary.bearishCh = secondary.break;
+                secondary.max = secondary.break;
               }
             } else {
               secondary.min = minLowCandle;
@@ -352,7 +354,8 @@ async function chochDetector(
       primary.min.low > candle.low
     ) {
       primary.bearishCh = candle;
-      primary.max = await source.highestBetween(
+      primary.max = await highestFrom(
+        source,
         primary.break.index,
         candle.index
       );
@@ -436,6 +439,7 @@ async function chochDetector(
             } else if (breakOrder === "break-first") {
               primary.max = maxHighCandle;
               primary.bullishCh = primary.break;
+              primary.min = primary.break;
             }
           } else {
             primary.max = maxHighCandle;
@@ -509,6 +513,7 @@ async function chochDetector(
               } else if (breakOrder === "break-first") {
                 secondary.max = maxHighCandle;
                 secondary.bullishCh = secondary.break;
+                secondary.min = secondary.break;
               }
             } else {
               secondary.max = maxHighCandle;
@@ -558,7 +563,8 @@ async function chochDetector(
       primary.max.high < candle.high
     ) {
       primary.bullishCh = candle;
-      primary.min = await source.lowestBetween(
+      primary.min = await lowestFrom(
+        source,
         primary.break.index,
         candle.index
       );
@@ -638,6 +644,20 @@ async function findDetailCandles({ DetailCandleModel, seconds }, candle) {
 }
 
 //=======================================================================//
+//                    MIN / MAX FROM A CH OR BREAK CANDLE                //
+//=======================================================================//
+
+// The Min/Max after a CH or Break can be that candle itself, so it is included.
+// The current candle is not: it is the one that completes the CHOCH.
+function lowestFrom(source, from, candleIndex) {
+  return source.lowestBetween(from - 1, candleIndex);
+}
+
+function highestFrom(source, from, candleIndex) {
+  return source.highestBetween(from - 1, candleIndex);
+}
+
+//=======================================================================//
 //                     CREATE BEARISH / BULLISH SPECIAL CHOCH           //
 //=======================================================================//
 
@@ -655,14 +675,11 @@ async function createBearishSpecialChoch(
     return null;
   }
 
-  const maxHighCandle = await source.highestBetween(
+  const maxHighCandle = await highestFrom(
+    source,
     lastChoch.bullishCh.index,
     candle.index
   );
-
-  if (!maxHighCandle) {
-    return null;
-  }
 
   primary.base = null;
   primary.bullishCh = lastChoch.bullishCh;
@@ -690,14 +707,11 @@ async function createBullishSpecialChoch(
     return null;
   }
 
-  const minLowCandle = await source.lowestBetween(
+  const minLowCandle = await lowestFrom(
+    source,
     lastChoch.bearishCh.index,
     candle.index
   );
-
-  if (!minLowCandle) {
-    return null;
-  }
 
   primary.base = null;
   primary.bearishCh = lastChoch.bearishCh;
