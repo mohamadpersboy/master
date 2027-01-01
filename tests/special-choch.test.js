@@ -88,7 +88,8 @@ describe.each([
     expect(chochs[1].base).toBeNull();
     expect(chochs[1][ch].index).toBe(9);
     expect(chochs[1][lastCh].index).toBe(6);
-    expect(chochs[1][extreme].index).toBe(7);
+    // The CHOCH candle itself is the lowest (highest) one since then.
+    expect(chochs[1][extreme].index).toBe(6);
     expect(TempMinuteChoch.docs[0].type).toBe(first);
   });
 
